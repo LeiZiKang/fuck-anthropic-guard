@@ -33,6 +33,16 @@
 - Does **not** phone home, collect telemetry, or silently fall back to direct connections.
 - A journal entry such as `127.0.0.1:6154` shows the local Surge proxy endpoint, not the remote destination; `Allowed` means the local filter permitted the socket, not that the upstream request succeeded.
 
+## How network-layer protection works
+
+Guard acts as a local, opt-in outbound socket firewall for Claude Desktop and native Claude Code CLI without inspecting or modifying packet payloads:
+
+1. **System-level flow interception (`NEFilterDataProvider`)**: A macOS Network System Extension registers explicit loopback rules (`127.0.0.0/8`, `::1/128`) plus default outbound filtering so both direct internet sockets and local proxy connections pass through `handleNewFlow`.
+2. **Code-signing & ancestry attribution**: For each outbound socket, the filter reads the kernel `audit_token_t` (PID/UID) and validates Apple code signatures against Anthropic's Team ID (`Q6L2SF6YDW`) for Claude Desktop (`com.anthropic.claudefordesktop`) and native Claude Code CLI (`com.anthropic.claude-code`), including enclosing signed `.app` bundles and verified same-user child processes spawned by them.
+3. **Strict Surge loopback TCP pinning**: Once a flow is attributed to a recognized Claude client, only **TCP** connections to the exact configured local Surge loopback endpoint (e.g. `127.0.0.1:<port>`) are permitted. Any direct outbound IP, UDP/QUIC socket, or unexpected port is dropped immediately (`wrong-endpoint`).
+4. **Short-lived permits backed by live Surge auditing**: The host app continuously verifies Surge via its signature-checked `surge-cli` and local listener checks (Rule mode, `mitm`/`scripting`/`rewrite` and temp rules disabled, verified `Surge` process owning the loopback port, first `IN-PORT` rule matching the target policy, effective profile SHA-256 digest, and optional consented exit check) before renewing short-lived permits over a code-signed XPC channel.
+5. **Active revocation on drift**: Permitted flows stay tracked with periodic data-verdict checks rather than blind one-time allows. If the permit expires, Surge exits, the network path or proxy configuration changes (`NWPathMonitor` / `SCDynamicStore`), the Mac sleeps/wakes, or you manually block, the filter revokes the lease and drops both new and already-open sockets.
+
 ## Install
 
 ### Option 1: Homebrew (Recommended)

@@ -33,6 +33,16 @@
 - **无遥测、不上传数据、不自动回退直连**。
 - 日志中出现的 `127.0.0.1:6154` 表示本机 Surge 代理入口而非最终网站；“允许”仅代表本机过滤器放行，不代表上游网站请求成功。
 
+## 网络层防护原理
+
+Guard 本质上是一个面向 Claude Desktop 与原生 Claude Code CLI 的**本机出站套接字防火墙**（不解析、不记录也不修改任何数据包内容）：
+
+1. **系统级流量拦截（`NEFilterDataProvider`）**：通过 macOS Network System Extension 显式接管回环地址（`127.0.0.0/8`、`::1/128`）及默认出站流，使客户端发往公网直连或本机代理端口的套接字都会经过 `handleNewFlow` 判定。
+2. **代码签名与进程血缘归属**：针对每条出站连接读取内核 `audit_token_t`（PID/UID），校验证书 Team ID（Anthropic `Q6L2SF6YDW`）与签名标识，覆盖 **Claude Desktop**（`com.anthropic.claudefordesktop`）、**原生 Claude Code CLI**（`com.anthropic.claude-code`）、签名一致的宿主 `.app` 以及同用户下由其派生的子进程。
+3. **强制锁定 Surge 本机 TCP 入口**：被识别为 Claude 客户端的流量，**仅允许 TCP 连接至已配置的 Surge 本机回环端口**（如 `127.0.0.1:<port>`）；任何尝试直连公网 IP、走 UDP/QUIC 或连向其他端口的连接都会被立即丢弃（`wrong-endpoint`）。
+4. **基于 Surge 实时审计的短租约放行**：主程序持续通过签名校验过的 `surge-cli` 与监听端口检查，核验 Surge 处于 Rule 模式、`mitm`/`scripting`/`rewrite` 与临时规则均关闭、该回环端口确实由签名验证通过的 `Surge` 进程监听、首条 `IN-PORT` 规则匹配目标策略、生效配置 SHA-256 摘要一致及经同意的出口探针，全部满足后才通过签名校验的 XPC 通道续签短租约许可。
+5. **异常漂移时主动吊销现有连接**：已放行连接会保持受控追踪而非一次性永久放行。一旦租约过期、Surge 进程退出、网络状态或代理配置变动（`NWPathMonitor` / `SCDynamicStore`）、系统休眠/唤醒或用户手动阻断，过滤器会立刻吊销租约并掐断**新连接与已建立的长连接**。
+
 ## 安装方式
 
 ### 方式一：Homebrew（推荐）
