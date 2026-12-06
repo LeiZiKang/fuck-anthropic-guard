@@ -31,3 +31,7 @@ Credential Archives/
 **/xcuserdata/
 DerivedData/
 *.xcuserstate
+
+# Local agent notes and personal planning files must never enter the public repo.
+.agent-memory/
+todo.md
