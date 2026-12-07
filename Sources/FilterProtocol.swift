@@ -72,9 +72,10 @@ struct GuardConnectionEvent: Codable, Equatable {
         && (cause == nil || GuardConnectionJournal.causes.contains(cause!))
     }
 }
+
 struct GuardConnectionJournal {
     static let limit = 80
-    static let causes: Set<String> = ["startup", "lease-expired", "host-blocked", "manual-block", "probe-unavailable", "exit-mismatch", "exit-unknown", "policy-unverified", "requirements-incomplete", "network-change", "configuration-change", "sleep", "wake", "scope-capacity", "coverage-unknown", "identity-unknown", "control-connected", "control-lost", "surge-process-lost", "policy-rejected", "cli-signature-unverified", "mode-or-interception-unverified", "temporary-rules-present-or-unknown", "dedicated-listener-unverified", "effective-contract-unverified", "runtime-drift-or-read-failure", "audit-deadline-exceeded"]
+    static let causes: Set<String> = ["startup", "lease-expired", "host-blocked", "manual-block", "probe-unavailable", "exit-mismatch", "exit-unknown", "policy-unverified", "requirements-incomplete", "network-change", "configuration-change", "sleep", "wake", "scope-capacity", "identity-cache-capacity", "identity-check-capacity", "identity-check-duplicate", "coverage-unknown", "identity-unknown", "control-connected", "control-lost", "surge-process-lost", "policy-rejected", "cli-signature-unverified", "mode-or-interception-unverified", "temporary-rules-present-or-unknown", "dedicated-listener-unverified", "effective-contract-unverified", "runtime-drift-or-read-failure", "audit-deadline-exceeded"]
     static func blockCause(shouldBlock: Bool, validUntil: TimeInterval?, now: TimeInterval, last: String) -> String {
         if !shouldBlock, let expiry = validUntil, now >= expiry { return "lease-expired" }
         return causes.contains(last) ? last : "host-blocked"
@@ -114,6 +115,12 @@ struct FilterStatus: Codable {
     var connectionEvents: [GuardConnectionEvent]? = nil
     var connectionAllowed: Int? = nil
     var connectionDenied: Int? = nil
+    var identityCacheCount: Int? = nil
+    var identityCacheLimit: Int? = nil
+    var identityCacheReclaimed: Int? = nil
+    var identityCacheOverflows: Int? = nil
+    var identityCacheUnknown: Int? = nil
+    var pendingIdentityChecks: Int? = nil
 }
 
 /// Shared pure decision logic. An absent/stale policy never allows a protected flow.
@@ -162,13 +169,33 @@ struct FilterDecisionState {
 
 /// Attribution is explicit: unknown ownership is a coverage gap, never "protected".
 enum FilterScopeDecision: Equatable { case protectedFlow, outsideScope, unknownOwner, unattributedUserFlow }
+
 struct FilterSourceIdentity {
     let uid: UInt32
     let bundleID: String
     let official: Bool
     let infrastructure: Bool
     var trustedHost = false
+    var requiresProtectedRoute: Bool { official }
 }
+
+enum RunningIdentityAttribution {
+    /// Retains the already verified running identity without adopting an
+    /// enclosing bundle's unverified identifier or infrastructure exemption.
+    static func isVerifiedControlUtility(signatureValid: Bool, runningID: String, runningTeam: String,
+                                         verifiedID: String?, verifiedTeam: String?) -> Bool {
+        signatureValid && runningID == "surge-cli" && runningTeam == "YCKFLA6N72"
+            && verifiedID == runningID && verifiedTeam == runningTeam
+    }
+    static func canRetain(signatureValid: Bool, runningID: String, runningTeam: String,
+                          verifiedID: String?, verifiedTeam: String?,
+                          enclosingID: String?, enclosingTeam: String?) -> Bool {
+        signatureValid && !runningID.isEmpty && !runningTeam.isEmpty
+            && verifiedID == runningID && verifiedTeam == runningTeam
+            && enclosingID == runningID && enclosingTeam == runningTeam
+    }
+}
+
 enum FilterScope {
     static func hasVerifiedOwner(_ owner: UInt32?, source: FilterSourceIdentity?) -> Bool {
         guard let owner, let source else { return false }
@@ -179,9 +206,8 @@ enum FilterScope {
         guard let owner else { return .unknownOwner }
         guard let source else { return dedicatedEndpoint ? .protectedFlow : .unknownOwner }
         guard source.uid == owner else { return .outsideScope }
-        // Host probes must remain reachable; no whole-proxy blocking.
         if source.trustedHost || source.infrastructure { return .outsideScope }
-        if source.official || (!source.infrastructure && approved.contains(source.bundleID)) { return .protectedFlow }
+        if source.requiresProtectedRoute || (!source.infrastructure && approved.contains(source.bundleID)) { return .protectedFlow }
         if source.infrastructure { return .outsideScope }
         return source.bundleID.isEmpty ? .unattributedUserFlow : .outsideScope
     }
@@ -277,13 +303,6 @@ struct ProviderLeaseEpoch {
     func accepts(session id: UUID, generation value: Int?) -> Bool {
         session == id && value == generation
     }
-
-    enum RenewalAuthorization { case foreignSession, identityLost, authorized }
-    /// A stale controller or observer must neither inspect nor revoke the owner.
-    func authorizeRelayRenewal(session id: UUID, identitiesValid: () -> Bool) -> RenewalAuthorization {
-        guard session == id else { return .foreignSession }
-        return identitiesValid() ? .authorized : .identityLost
-    }
 }
 
 /// A shared monotonic clock that advances during sleep; leases cannot gain
@@ -303,4 +322,42 @@ struct PolicySequenceGate {
         guard let sequence, sequence > latest else { return false }
         latest = sequence; return true
     }
+}
+
+/// Attribution may be computed concurrently, but only applied to its original
+/// owner/scope/lifecycle. Route and expiry are deliberately NOT captured here.
+struct FlowAttributionContext {
+    let owner: UInt32?
+    let approved: Set<String>
+    let lifecycle: Int
+    func matches(owner: UInt32?, approved: Set<String>, lifecycle: Int, enforcing: Bool) -> Bool {
+        enforcing && self.owner == owner && self.approved == approved && self.lifecycle == lifecycle
+    }
+}
+
+/// Bounded outstanding identity work, confined to the policy queue. Completion
+/// is single-use; stop/reset invalidates all delayed workers.
+struct PendingFlowChecks {
+    struct Ticket: Equatable { let id: UUID; let generation: UUID }
+    enum Admission: Equatable { case accepted(Ticket), duplicate, capacity }
+    private struct Entry { let ticket: Ticket; var cancelled = false }
+    private var entries: [UUID: Entry] = [:]
+    let limit: Int
+    init(limit: Int = 1024) { self.limit = max(0, limit) }
+    var count: Int { entries.count }
+    func contains(_ id: UUID) -> Bool { entries[id] != nil }
+    mutating func begin(_ id: UUID) -> Admission {
+        if entries[id] != nil { entries[id]?.cancelled = true; return .duplicate }
+        guard entries.count < limit else { return .capacity }
+        let ticket = Ticket(id: id, generation: UUID())
+        entries[id] = Entry(ticket: ticket)
+        return .accepted(ticket)
+    }
+    mutating func cancel(_ id: UUID) { entries[id]?.cancelled = true }
+    mutating func finish(_ ticket: Ticket) -> Bool {
+        guard let entry = entries[ticket.id], entry.ticket == ticket else { return false }
+        entries.removeValue(forKey: ticket.id)
+        return !entry.cancelled
+    }
+    mutating func reset() { entries.removeAll() }
 }

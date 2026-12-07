@@ -24,7 +24,6 @@ enum IPAddress {
         for family in [AF_INET, AF_INET6] {
             var bytes = [UInt8](repeating: 0, count: 16)
             if text.withCString({ inet_pton(family, $0, &bytes) }) == 1 {
-                // Canonicalize IPv4-mapped IPv6 so equivalent socket endpoints match.
                 if family == AF_INET6 && bytes.prefix(10).allSatisfy({ $0 == 0 }) && bytes[10] == 255 && bytes[11] == 255 {
                     return bytes.suffix(4).map(String.init).joined(separator: ".")
                 }
@@ -44,7 +43,7 @@ struct RouteRequirements: Codable, Equatable {
     var expectedProfileDigest: String = ""
     var surgePolicy = ""
     var localAuditConfigured: Bool {
-        isConfigured && proxy?.kind == "http" && ![6152,6153,6162,6163].contains(proxy?.port ?? 0)
+        isConfigured && proxy?.kind == "http" && ![6152, 6153, 6162, 6163].contains(proxy?.port ?? 0)
             && expectedProfileDigest.count == 64 && expectedProfileDigest.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
             && !surgePolicy.isEmpty && !surgePolicy.contains(where: { ",\n\r".contains($0) })
     }
@@ -66,7 +65,6 @@ struct RouteRequirements: Codable, Equatable {
     func evaluateProbe(report: RegionReport?, now: Date, uptime: TimeInterval) -> RouteGateResult {
         guard isConfigured else { return .unconfigured }
         guard let report, report.canProvideFilterLease(at: now, uptime: uptime) else { return .probeUnavailable }
-        // Every observed family must match; an absent family is handled by report validation.
         guard report.observations.allSatisfy({ $0.exitAddress.flatMap(IPAddress.normalize) != nil }) else { return .exitUnknown }
         return report.observations.allSatisfy { expectedExitAddresses.contains(IPAddress.normalize($0.exitAddress!)!) } ? .matched : .exitMismatch
     }
@@ -114,7 +112,16 @@ enum ProtectionReason {
         case "dedicated-listener-unverified": return L10n.text("专用监听端口或进程签名未验证", "Dedicated listener/identity unverified")
         case "effective-contract-unverified": return L10n.text("活动配置或首条端口规则未通过", "Effective profile/first port rule failed")
         case "runtime-drift-or-read-failure": return L10n.text("审计前后状态变化或读取失败", "Runtime changed or reads failed")
-        case "audit-deadline-exceeded": return L10n.text("本地审计超时，未发放许可", "Local audit exceeded its deadline; no lease")
+        case "audit-deadline-exceeded": return L10n.text("代理配置检查耗时过长，正在重试", "Proxy checks took too long; retrying")
+        case "lease-expired": return L10n.text("代理路径验证未及时更新，正在重新检查", "Proxy verification was not renewed in time; rechecking")
+        case "policy-rejected": return L10n.text("过滤器未接受本次路径验证，正在重新检查", "The filter did not accept this route verification; rechecking")
+        case "probe-unavailable", "exit-unknown": return L10n.text("暂时无法核实代理出口，正在重试", "Proxy egress could not be verified; retrying")
+        case "exit-mismatch": return L10n.text("当前出口与指定出口不一致", "Current egress differs from the configured address")
+        case "manual-block": return L10n.text("你已手动暂停 Claude 连接", "You paused Claude connections")
+        case "identity-cache-capacity": return L10n.text("受保护进程记录已满，正在安全回收", "Protected process records are full; reclaiming safely")
+        case "identity-check-capacity": return L10n.text("等待身份核验的连接过多，暂时暂停", "Too many connections await identity checks; paused")
+        case "identity-check-duplicate": return L10n.text("连接被重复登记，已暂停并重新核验", "Duplicate connection registration; paused for verification")
+        case "scope-capacity": return L10n.text("进程跟踪容量异常，已暂停连接", "Process tracking capacity exhausted; connections paused")
         case "local-policy-verified": return L10n.text("活动策略契约已通过", "Active policy contract passed")
         case "startup", "restart": return L10n.text("启动锁定，尚无许可", "Startup locked; no lease")
         case "network-change", "network": return L10n.text("网络发生变化", "Network changed")
