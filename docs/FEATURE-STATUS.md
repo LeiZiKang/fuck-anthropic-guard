@@ -1,25 +1,21 @@
-# Validation status — 0.4.4 stable / build 13.0
+# Validation status — 0.5.0 / build 25.0
 
 **English** | [简体中文](FEATURE-STATUS.zh-CN.md)
 
 | Area | Evidence | Boundary |
 |---|---|---|
-| Source and builds | 271 Preview / 273 host offline checks; Xcode schemes and standalone builds; Universal 2 compilation | Counts overlap; Intel hardware not tested |
-| Local filtering | Installed build 13.0 allowed the dedicated 6154 TCP endpoint and denied wrong loopback ports; earlier development builds also sampled child UDP paths | Local fixtures, not every external protocol or OS failure |
-| UI | Search/clear/sort/details/copy, block cancellation, language and appearance; invalid form input/corrected save | Not a full accessibility audit |
-| Menu content | Actual Xcode Canvas#Preview for four states, English/Chinese; shared production AppKit view | System menu targeting, arrow placement and full click flow not automated |
-| Distribution | Versioned signed/notarized ZIP, frozen source/artifact/release-text review required | Public build 13.0 installed through Homebrew; host/filter signatures, notarization, active extension, UI readiness and local CLI allow/deny verified |
+| Source and builds | 906 Preview / 925 host offline checks; 17 hostless `00 Guard Tests` XCTest cases; C `audit-token` liveness test; Xcode schemes and Universal 2 (`arm64` + `x86_64`) compilation | Counts share common checks; Intel hardware not live-tested |
+| Filter & route auditing | Asynchronous flow identity checks with cancelled-duplicate isolation, 20,000-generation retired-token reclamation regression, rolling dual-snapshot Surge audit, reused probe `URLSession` task isolation, and dedicated route digest | Offline unit/integration verification on 0.5.0 branch; live installation on this maintainer machine remains on the prior local build by maintainer choice |
+| Menu bar & Dock status | Shared `GuardMenuIndicator` state source across Menu Bar and Dock badge, verified across ready, idle, checking, paused, recovering, blocked and stale states plus rendered Dock badge sRGB pixel checks | Green renders only when route proof and filter sync are fresh with active clients |
+| UI & Previews | Warm paper/charcoal editorial layout, 4-stage route strip, verdict pills, non-modal event detail popover, protected Claude launcher and `SMAppService` login-item wrapper; 17 Xcode Canvas `#Preview` scenarios rendered via Xcode `RenderPreview` | Canvas validates view layout and offline state transitions, not live system menu arrow placement or full accessibility audit |
+| Distribution | Automated GitHub-hosted `Release Guard` pipeline builds Universal 2 without credentials, signs with Developer ID, notarizes with Apple, verifies bundle/Mach-service metadata in an isolated job, publishes GitHub Release, and binds Homebrew tap SHA-256 | Signing/notarization occurs on the trusted `main` release workflow after independent source audit |
 
 ## Still pending
 
-Physical network loss/recovery, full machine reboot/wake, provider crashes, early boot and complete unknown-attribution coverage. A running app or a notarization receipt does not prove these cases.
+Physical network loss/recovery, full machine reboot/wake, provider crashes, early boot traffic and complete unknown-attribution coverage. A running app, passing offline suite, or notarization receipt does not prove these cases.
 
 ## Data and controls
 
-The journal retains only the latest 80 protected-client metadata events in provider memory. It resets when the extension restarts. It contains no packet payloads, chat, URL paths or account credentials. Unknown owners are counted without recording unrelated application histories. Egress checks use the consented Surge path; no direct fallback is provided.
+The journal retains only the latest 80 protected-client metadata events in provider memory and resets when the extension restarts. It contains no packet payloads, chat, URL paths or account credentials. Unknown owners are counted without recording unrelated application histories. Egress checks use the consented Surge path; no direct fallback is provided.
 
-Production activation is explicit. Default Xcode Run is 01 Preview (Safe); host/filter schemes build without activating system filtering. See [security](../SECURITY.md), [guide](UserGuide.en.md) and [release notes](RELEASE-NOTES.md).
-
-## Stable channel
-
-0.4.4 promotes the exact notarized build 13.0 archive from 0.4.4-beta.1, with no binary changes. The maintainer chose to release it as stable while deferring the pending checks above; those checks are not recorded as passed.
+Production activation is explicit. Default Xcode schemes are **00 Guard Tests** (hostless XCTest) and **01 Preview (Safe)** (offline sample UI); host/filter schemes build without activating system filtering. See [Security Model](../SECURITY.md), [User Guide](UserGuide.en.md) and [Release Notes](RELEASE-NOTES.md).

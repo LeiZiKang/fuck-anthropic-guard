@@ -2,7 +2,7 @@
 
 **English** | [简体中文](UserGuide.md)
 
-Applies to 0.4.4 stable / build 13.0. Requires macOS 14+. This is an experimental Surge companion, not the older SSH-relay app.
+Applies to 0.5.0 stable / build 25.0 (2026-12-07). Requires macOS 14+. This is an experimental Surge companion, not the older SSH-relay app.
 
 ## 1. Scope
 
@@ -11,22 +11,22 @@ Guard recognizes signed Claude Desktop, native Claude Code and reliably traceabl
 **Surge forwards the traffic. Guard is not a VPN/proxy/SSH tunnel and does not modify system networking or read VPS keys.**
 
 ```text
-Claude -> Guard system filter -> dedicated local Surge endpoint -> proxy node -> website
+Claude -> Guard system filter -> dedicated local Surge endpoint (127.0.0.1:6154) -> proxy node -> website
 ```
 
 ## 2. Install and upgrade
 
-Download the versioned notarized Universal 2 ZIP, extract it and put one copy of the app in Applications. Apple Silicon and Intel are compiled; Intel hardware is not live-tested. Installing is separate from enabling protection.
+Download the versioned notarized Universal 2 ZIP (or run `brew install --cask leizikang/tap/fuck-anthropic-guard`), extract it and keep a single copy in `Applications`. Apple Silicon and Intel are compiled; Intel hardware is not live-tested. Installing is separate from enabling protection.
 
-For an upgrade, save work and quit Claude clients first; leave Surge running. Quit Guard with the filter retained, replace the app, open it and explicitly resume/enable checks. Approve the system extension if macOS asks. Do not reopen clients until the UI is ready. If macOS requires reboot, verify protection after reboot before use. Do not run multiple old/new copies with the same bundle identifier.
+Before upgrading, save work and quit Claude clients first while leaving Surge running. Quit Guard choosing **Keep blocking and quit**, replace the app, launch the new version and explicitly click **Resume checks…** (0.5.0 ships an updated system extension build 25.0 that macOS may ask you to approve). Do not reopen Claude clients until the main window, menu bar and Dock indicator confirm readiness. If macOS requests a restart, verify protection after reboot before use.
 
-Legacy SSH-relay migrations need separate planning with clients closed. Do not restart an archived relay or disable protections merely to make a status indicator green. To uninstall, first close protected clients, explicitly disable protection, confirm disablement and quit.
+To uninstall, close protected clients first, explicitly disable protection in **Settings & Diagnostics**, confirm disablement and quit.
 
 ## 3. Prepare the Surge endpoint
 
-A shared proxy may legitimately route unrelated traffic DIRECT. Protection therefore uses a dedicated HTTP listener such as127.0.0.1:6154 and a first `IN-PORT` rule pinned to one supported Hysteria2 node.
+A shared proxy port (6152/6153) may legitimately route unrelated traffic `DIRECT`. Protection therefore requires a dedicated HTTP listener such as `127.0.0.1:6154` and a first `IN-PORT` rule pinned to a supported Hysteria2 node (an explicit two-member `fallback` group with one IP-addressed HTTPS backup and no `DIRECT` or nested groups is also supported). Unrelated app rules placed below that first `IN-PORT` rule do not invalidate the dedicated route digest.
 
-Merge this example with your own configuration; do not overwrite it or duplicate groups. Guard does not perform these edits.
+Merge this example into your own Surge profile without overwriting existing sections; Guard never edits Surge for you:
 
 ```ini
 [General]
@@ -40,56 +40,44 @@ IN-PORT,6154,CLAUDE-LOCKED
 # Must be the first effective rule. Keep other rules below it.
 ```
 
-Configure the Hysteria2 node in Surge. The dedicated policy must select one node, without DIRECT fallback or nested/script groups. MITM, scripting, rewrites and temporary rules must be disabled/empty. Unsupported or changed configurations do not receive permission. Surge manages TLS configuration; Guard does not bypass redaction of hidden node fields.
+MITM, scripting, rewrites and temporary rules must remain disabled/empty. Unsupported or drifted configurations receive no lease.
 
-## 4. Configure and enable
+## 4. Configure, enable, and start at login
 
-1. With protection disabled, open **Configure endpoint…** in Settings & diagnostics.
-2. Enter a dedicated port, expected egress IPv4/IPv6 addresses and the single-node policy name. Invalid fields show inline errors and remain editable; cancel does not save.
-3. Verify and save reads the signed Surge CLI and effective profile, then stores non-secret endpoint/exit/policy conditions and a profile digest. It does not store node passwords.
-4. Enable protection and complete macOS approval. Consented account-free probes reach `api.ipify.org` through Surge.
-5. Readiness requires recent matching exit evidence, stable rules, verified listener ownership and current filter acknowledgment. While configured or unconfirmed, the endpoint is read-only. Recheck retries the control connection; it does not silently enable protection or rewrite Surge.
+1. With protection disabled, open **Configure endpoint…** in **Settings & Diagnostics**.
+2. Enter the dedicated port, expected egress IPv4/IPv6 addresses and protected policy name. Invalid fields display inline errors and focus the field without closing; cancel discards changes.
+3. **Verify and save** performs a read-only check via the signed Surge CLI and stores non-secret route conditions plus a profile digest (never proxy passwords).
+4. Choose **Enable protection…** and complete macOS System Extension approval. Consented account-free probes query `api.ipify.org` through Surge.
+5. Optionally enable **Open Guard at login** in **Settings & Diagnostics**: macOS Login Items launches Guard only (never Claude), keeping connections blocked until route checks pass.
 
-## 5. Launch clients
+## 5. Launch clients safely
 
-Recognized clients must use the dedicated loopback TCP endpoint. Direct remote connections, other ports and direct UDP/QUIC are denied. Surge's own upstream protocol is excluded from client filtering. A normal Dock launch may use a shared proxy and be blocked.
+Recognized clients must connect through the dedicated loopback TCP endpoint; direct remote connections, other ports and direct UDP/QUIC are dropped. Launching Claude Desktop directly without proxy flags may use a shared port and be blocked.
 
-The optional launcher verifies the native client's signature and sets proxy configuration only for the new process. It does not quit an existing Desktop, start a proxy or change system settings.
+- **One-click protected launch**: When protection is verified and filter sync is fresh, **Start Claude protected** is enabled in both the main window and menu bar popover. It verifies the official `/Applications/Claude.app` signature and dedicated Surge listener before launching a new process with dedicated proxy environment variables and Chromium flags (never force-quitting an already running session).
+- **CLI / script launch**: You can also use the bundled helper script:
 
 ```bash
 bash scripts/launch-claude-via-surge.sh desktop 6154
 bash scripts/launch-claude-via-surge.sh cli 6154
 ```
 
-If the client is not the recognized signed native executable, do not treat a matching process name or successful launch as proof of coverage. Independently started wrappers and orphaned children may not be attributable.
+## 6. Menu bar, Dock badge, and connection journal
 
-## 6. Read states and records
+Both the menu bar status item and the Dock application icon badge resolve from the exact same `GuardMenuIndicator` state source and update in lockstep — **green appears only when protection and live filter sync are confirmed ready with recognized clients running**:
 
-| State/action | Meaning |
-|---|---|
-| Protection ready | Recognized clients may use the recently verified route; not website success or universal coverage. |
-| Connections blocked | Permission is withheld. Resume checks explicitly to revalidate. |
-| Checking protection | Enforcement or evidence is unconfirmed; do not assume protected. |
-| Protection off | System filtering is not enabled. |
-| Block Claude connections… | Confirms before withdrawing permission and interrupting tracked connections. |
-| Disable protection… | Explicitly removes blocking protection after confirmation. |
-| Close window | Keeps the host running; use Dock or menu bar to reopen. |
-| Keep blocking and quit | Quits the host while retaining the system filter; permission is withdrawn. |
+| Indicator state | Color | Meaning |
+|---|---|---|
+| Protected · Claude is running | Green | Route proof and live filter enforcement are confirmed with active recognized processes. |
+| Idle · No Claude processes | Blue | Protection and live filter enforcement are confirmed, with zero active Claude processes. |
+| Checking / Observing stability | Yellow | Bounded initial 8s startup check or 60s observation window after recovering from an interruption. |
+| Checks paused · Resume manually | Red | Entered after manual block or **Keep blocking and quit**; requires explicit **Resume checks…**. |
+| Attention · Check protection | Red | Protection off, connections blocked, stale evidence, or unconfirmed filter enforcement. |
 
-The journal keeps the latest 80 protected-client metadata events in filter memory, reset when the extension restarts. Search by identity/PID/endpoint, sort columns, select details or copy a record. Allowed means admission checks passed; denied counts also include later revocation, not necessarily unique connections. `127.0.0.1:6154` is the local proxy, not the final website. Available trigger codes explain the observed failure category; absent historical details are not inferred.
+The connection journal retains only the latest 80 protected-client metadata events in filter memory and clears when the extension restarts. Filter by All/Allowed/Denied, search by process/PID/endpoint, sort columns, open the non-modal **Details** popover (or double-click a row), and copy records. `127.0.0.1:6154` is the local Surge ingress, not the final website. **Unknown Owner** discloses attribution gaps without logging unrelated apps.
 
-Unknown owner is neither a leak count nor a blocked count. It discloses attribution gaps without retaining unrelated apps' connection histories. No payloads, chats, URL paths or credentials are recorded.
+## 7. Validation limits and safe development
 
-## 7. UI, menu bar and notifications
+Periodic profile and exit checks are not per-packet cryptographic route proof. Physical network loss/recovery, full reboot/wake, provider crashes, early boot traffic and complete unknown-attribution coverage still require dedicated live acceptance. Signing and notarization do not guarantee zero IP exposure or account safety; see [Security Model](../SECURITY.md) and [Validation Status](FEATURE-STATUS.md).
 
-Language changes preserve protection state. Production saves language and appearance; network/process names and macOS dialogs retain their own language. The menu panel shows status, recognized process count, endpoint and last filter acknowledgment; its symbol changes by state. Recheck uses the actual check path; Open window opens the main UI.
-
-The Clients tab lists recognized processes and provides confirmed termination, rechecking identity before SIGTERM. Save work first; there is no automatic force quit. IPv6 settings are read-only and do not prove internet reachability.
-
-Notification permission, Focus and macOS settings can suppress banners. Alerts report loss of safe permission rather than claiming unknown enforcement is confirmed blocked. The app remains the status source.
-
-## 8. Validation limits and development
-
-A periodic profile/exit check is not per-request cryptographic route proof; configuration changes have an observation window. Provider crashes, physical network changes, early boot, full reboot/wake and unknown ownership need dedicated live acceptance. Signing and notarization do not establish zero IP exposure or account eligibility. See [security](../SECURITY.md) and [validation status](FEATURE-STATUS.md).
-
-Use **01 Preview (Safe)** to develop with offline data. Four `#Preview` macros in `App/main.swift` render the same menu AppKit view through Xcode Canvas, enabled only with `CCW_CANVAS`. Canvas checks content layout, not physical menu placement or full real-system click behavior. Production schemes are build-only. See [contributing](../CONTRIBUTING.md).
+Develop safely using hostless **00 Guard Tests** and offline **01 Preview (Safe)**. `Guard/App/GuardPreviews.swift` provides 17 `#Preview` scenarios in Xcode Canvas covering main window states/themes, menu bar states, and Dock badges; production schemes build without activating filtering. See [Contributing](../CONTRIBUTING.md).
