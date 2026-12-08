@@ -25,7 +25,7 @@ def inline(text):
     text = html.escape(text)
     def link(match):
         label, target = match.groups()
-        if target in ("UserGuide.md", "UserGuide.en.md"): target = target[:-3] + ".html"
+        if target in ("UserGuide.md", "UserGuide.zh-CN.md"): target = target[:-3] + ".html"
         elif target.endswith(".md"):
             linked = (SOURCE.parent / target).resolve()
             if linked.is_relative_to(ROOT):
@@ -40,7 +40,7 @@ def inline(text):
 lines = SOURCE.read_text().splitlines()
 title = next((line[2:] for line in lines if line.startswith('# ')), SOURCE.stem)
 date_match = re.search(r'20\d{2}-\d{2}-\d{2}', '\n'.join(lines[:8]))
-revision = date_match.group().replace('-', '.') if date_match else '日期见正文'
+revision = date_match.group().replace('-', '.') if date_match else ('Document date in text' if not SOURCE.name.endswith('.zh-CN.md') else '日期见正文')
 out, navigation = [], []
 i = 0
 while i < len(lines):
@@ -91,7 +91,7 @@ main{min-width:0;background:#fff;padding:42px 48px;border:1px solid var(--line);
 @media(max-width:900px){.layout{display:block;padding:18px;}.layout aside{position:static;margin-bottom:22px}aside nav{display:none}main{padding:24px}h1{font-size:28px}h2{font-size:21px}body{font-size:15px}}
 @media print{body{background:white;font-size:11pt}.layout{display:block;padding:0}aside{display:none}main{border:0;padding:0}h1{font-size:25pt}h2{break-after:avoid;margin-top:28px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f3;color:#111}tr{break-inside:avoid}a{color:inherit}.table-wrap{overflow:visible}}
 '''
-is_english = SOURCE.stem.endswith('.en')
+is_english = not SOURCE.name.endswith('.zh-CN.md')
 document = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+html.escape(title)+'</title><style>'+css+'</style></head><body><div class="layout"><aside><b>Guard 使用说明</b><br><span class="tag">'+html.escape(revision)+' · 文档日期</span><nav>'+''.join(navigation)+'</nav><p><button onclick="window.print()">打印 / 保存 PDF</button></p></aside><main>'+''.join(out)+'<footer>fuck-anthropic guard · Local-first · 无外部字体、脚本或追踪资源<br>后续更新请维护 Markdown 源文件并运行 scripts/render-guide.py。</footer></main></div></body></html>'
 page_title = next((line[2:] for line in lines if line.startswith('# ')), SOURCE.stem)
 document = document.replace('<title>'+html.escape(title)+'</title>', '<title>' + html.escape(page_title) + '</title>')

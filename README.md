@@ -1,53 +1,131 @@
-<div align="center">
-  <img src="Resources/AppIcon.png" width="80" alt="fuck-anthropic guard icon">
-  <h1>fuck-anthropic guard</h1>
-  <p><strong>Inspect local Claude connections and keep recognized clients on your dedicated Surge route.</strong></p>
-  <p>An open-source macOS menu bar utility. Surge handles proxying; Guard audits and constrains local client connections.</p>
-  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
-  <p><code>macOS 14+</code> · <code>Apple Silicon + Intel</code> · <code>v0.4.4</code> · <code>MIT License</code></p>
-</div>
-
-> [!IMPORTANT]
-> **Read before using (v0.4.4 · open-source, protection is opt-in):**
-> - **Not a VPN, proxy, or account-safety guarantee.** Guard only inspects and filters local network connections on your Mac. It cannot prevent account holds, identity checks, billing disputes, or enforcement actions driven by Anthropic's server-side signals.
-> - **Independent project.** Not affiliated with, endorsed by, or sponsored by Anthropic or Surge.
-> - **Coverage boundaries remain.** Unknown process attribution and certain OS failure/lifecycle states (physical network loss, boot, wake, provider crashes) are not fully live-validated. See [Validation Status](docs/FEATURE-STATUS.md) and [Security Model](SECURITY.md).
-
-<p align="center">
-  <img src="docs/images/preview-en.png" width="720" alt="Offline Guard preview showing connection decisions"><br>
-  <sub>Offline sample data in Preview mode — not evidence of live filtering.</sub>
+<p align="right">
+  <strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-## What it does (and what it does not)
+<div align="center">
+  <img src="Resources/AppIcon.png" width="96" alt="fuck-anthropic guard icon" />
+
+  <h1>fuck-anthropic guard</h1>
+
+  <p><strong>Native macOS Network System Extension, Menu Bar &amp; Dock guard that pins recognized Claude Desktop and Claude Code traffic to a verified local Surge route.</strong></p>
+
+  <p>
+    <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/Platform-macOS%2014%2B-111111?style=flat-square&logo=apple" alt="macOS 14+" /></a>
+    <a href="scripts/build.sh"><img src="https://img.shields.io/badge/Arch-Universal%202%20(arm64%20%2B%20x86__64)-334155?style=flat-square" alt="Universal 2" /></a>
+    <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.9+" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="MIT License" /></a>
+    <a href="SECURITY.md"><img src="https://img.shields.io/badge/Backend-Zero%20Relay%20%C2%B7%20Local%20Only-2563EB?style=flat-square" alt="Zero Relay · Local Only" /></a>
+    <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/LeiZiKang/fuck-anthropic-guard/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
+  </p>
+
+  <p>
+    <a href="#install">Install</a> ·
+    <a href="#visual-tour">Visual Tour</a> ·
+    <a href="#how-network-layer-protection-works">How It Works</a> ·
+    <a href="ARCHITECTURE.md">Architecture</a> ·
+    <a href="docs/UserGuide.md">Setup Guide</a> ·
+    <a href="docs/FEATURE-STATUS.md">Validation Status</a> ·
+    <a href="docs/RELEASE-NOTES.md">Release Notes</a>
+  </p>
+</div>
+
+---
+
+> [!IMPORTANT]
+> **Read before using (`v0.5.0` · open-source MIT, protection is strictly opt-in):**
+> - **Not a VPN, proxy, or account-safety guarantee.** Surge forwards all network traffic; Guard only inspects and filters local sockets on your Mac. It cannot prevent account holds, identity checks, billing reviews, or enforcement driven by Anthropic's server-side signals.
+> - **Independent project.** Not affiliated with, endorsed by, or sponsored by Anthropic or Surge.
+> - **Explicit coverage boundaries.** Unattributed/orphaned processes and certain OS lifecycle transitions (physical network loss, cold boot, sleep/wake, provider crashes) remain outside live-proven guarantees. See [Validation Status](docs/FEATURE-STATUS.md) and [Security Model](SECURITY.md).
+
+<p align="center">
+  <img src="docs/images/preview-en.png" width="92%" alt="Guard Dark Mode Dashboard — 4-stage route pipeline and connection journal" /><br />
+  <sub>Rendered from the isolated offline Preview target — sample records, not live packet capture.</sub>
+</p>
+
+## Visual Tour
+
+### Main Dashboard · Warm-Paper Light Mode & Fail-Closed Blocked State
+
+| Warm-Paper Light Mode | Blocked / Revoked Verdict State |
+| :---: | :---: |
+| <img src="docs/images/preview-light-en.png" alt="Guard Light Mode Dashboard" width="100%" /> | <img src="docs/images/blocked-preview-en.png" alt="Guard Blocked Connections State" width="100%" /> |
+
+### Menu Bar Popover & Synchronized 6-State Dock Indicators
+
+| Menu Bar · Protected Ready | Menu Bar · Attention / Blocked |
+| :---: | :---: |
+| <img src="docs/images/menubar-en.png" alt="Menu Bar Popover Protected Ready" width="320" /> | <img src="docs/images/menubar-blocked-en.png" alt="Menu Bar Popover Blocked" width="320" /> |
+
+<p align="center">
+  <img src="docs/images/dock-badges-en.png" width="92%" alt="Synchronized 6-State Dock & Menu Bar Indicators" /><br />
+  <sub>Menu Bar and Dock badges share a single <code>GuardMenuIndicator</code> state source — green lights up <strong>only</strong> when route proof and live filter sync are fresh with active recognized clients.</sub>
+</p>
+
+---
+
+## Why Guard?
+
+Shared system proxies (`127.0.0.1:6152` / `6153`) routinely evaluate general app rules that can legitimately fall back to `DIRECT`, while desktop and CLI tools may spawn helper subprocesses, open UDP/QUIC sockets, or connect before a proxy listener is ready. Guard enforces a strict, auditable local boundary around recognized Claude clients without touching the rest of your Mac's traffic.
 
 ### What Guard does
-- **Recognizes Claude clients**: Identifies signed Claude Desktop, native Claude Code, and traceable same-user descendant processes.
-- **Opt-in Surge route boundary**: When enabled and route evidence is valid, restricts recognized client traffic to your dedicated Surge local TCP listener.
-- **In-memory connection journal**: Keeps the latest 80 connection decisions in memory (process, PID, destination, protocol, trigger) with search, sort, inspection, and copy.
-- **Explicit safety controls**: Confirms manual blocking and process termination before acting, displays read-only IPv6 visibility, and surfaces status notifications.
-- **Native macOS UI**: Bilingual (English / Simplified Chinese), dark/light appearance, compact menu bar popover, and four Xcode Canvas previews backed by the production AppKit view.
+- **Cryptographic client attribution**: Identifies Apple-signed Claude Desktop (`com.anthropic.claudefordesktop`), native Claude Code (`com.anthropic.claude-code`), and traceable same-user descendant processes via kernel `audit_token_t`.
+- **Opt-in Surge loopback TCP pinning**: When enabled and route evidence is fresh, permits recognized client sockets **only** to your configured local Surge TCP ingress (e.g. `127.0.0.1:6154`), dropping direct remote IPs, UDP/QUIC, and shared proxy ports.
+- **Synchronized Menu Bar & Dock badges**: Distinguishes `Protected` (green), `Ready · Idle` (blue), `Checking` / `Observing` (yellow), `Paused` (red), and `Attention` (red) from one shared state machine.
+- **Protected launch & Login Item startup**: Provides one-click **Start Claude protected** (verifying `/Applications/Claude.app` signature and the dedicated Surge listener before injecting proxy flags) and opt-in **Open Guard at login** via `SMAppService` (launches Guard only, holding connections blocked until route verification passes).
+- **In-memory connection journal & read-only IPv6 visibility**: Retains the latest 80 protected-client socket verdicts in provider memory with search, sorting, non-modal detail popovers, copy, and read-only physical interface IPv6 inspection.
 
-### What Guard does NOT do
-- Does **not** provide a proxy, VPN, or SSH tunnel — **Surge forwards all traffic**.
-- Does **not** modify Surge configs, system proxy settings, routing tables, or DNS, and never reads VPS private keys.
-- Does **not** phone home, collect telemetry, or silently fall back to direct connections.
-- A journal entry such as `127.0.0.1:6154` shows the local Surge proxy endpoint, not the remote destination; `Allowed` means the local filter permitted the socket, not that the upstream request succeeded.
+### What Guard never does
+- **Never acts as a proxy, VPN, or SSH tunnel** — Surge forwards all traffic.
+- **Never modifies Surge profiles, system proxy settings, routes, or DNS**, and never reads VPS private keys or Claude credentials.
+- **Never phones home, collects telemetry, or silently falls back to `DIRECT`**.
+- Journal entries such as `127.0.0.1:6154` show the local Surge listener, not the upstream remote host; `Allowed` means the local socket filter permitted the connection to Surge, not that the upstream HTTP request succeeded.
 
-## How network-layer protection works
+---
 
-Guard acts as a local, opt-in outbound socket firewall for Claude Desktop and native Claude Code CLI without inspecting or modifying packet payloads:
+## How Network-Layer Protection Works
 
-1. **System-level flow interception (`NEFilterDataProvider`)**: A macOS Network System Extension registers explicit loopback rules (`127.0.0.0/8`, `::1/128`) plus default outbound filtering so both direct internet sockets and local proxy connections pass through `handleNewFlow`.
-2. **Code-signing & ancestry attribution**: For each outbound socket, the filter reads the kernel `audit_token_t` (PID/UID) and validates Apple code signatures against Anthropic's Team ID (`Q6L2SF6YDW`) for Claude Desktop (`com.anthropic.claudefordesktop`) and native Claude Code CLI (`com.anthropic.claude-code`), including enclosing signed `.app` bundles and verified same-user child processes spawned by them.
-3. **Strict Surge loopback TCP pinning**: Once a flow is attributed to a recognized Claude client, only **TCP** connections to the exact configured local Surge loopback endpoint (e.g. `127.0.0.1:<port>`) are permitted. Any direct outbound IP, UDP/QUIC socket, or unexpected port is dropped immediately (`wrong-endpoint`).
-4. **Short-lived permits backed by live Surge auditing**: The host app continuously verifies Surge via its signature-checked `surge-cli` and local listener checks (Rule mode, `mitm`/`scripting`/`rewrite` and temp rules disabled, verified `Surge` process owning the loopback port, first `IN-PORT` rule matching the target policy, effective profile SHA-256 digest, and optional consented exit check) before renewing short-lived permits over a code-signed XPC channel.
-5. **Active revocation on drift**: Permitted flows stay tracked with periodic data-verdict checks rather than blind one-time allows. If the permit expires, Surge exits, the network path or proxy configuration changes (`NWPathMonitor` / `SCDynamicStore`), the Mac sleeps/wakes, or you manually block, the filter revokes the lease and drops both new and already-open sockets.
+```text
+Claude Desktop / Claude Code CLI (+ verified same-user children)
+          │  Every outbound socket (loopback 127.0.0.0/8, ::1/128 + remote IPs)
+          ▼
+   NetworkFilter (NEFilterDataProvider System Extension)
+          ├── Kernel BSM audit_token_t -> SecCode Team ID (Q6L2SF6YDW) & ancestry check
+          ├── Non-TCP (UDP/QUIC), direct remote IPs, or wrong local port -> DROP
+          └── Valid 6s sequenced XPC lease -> ALLOW TCP to 127.0.0.1:6154 (tracked for revocation)
+                                                      │
+                                                      ▼
+   Guard Host App (LocalSurgeAuditor)  ──(read-only CLI, socket & egress audit)──▶  Dedicated Surge Listener -> Pinned Hysteria2 Policy
+```
+
+1. **Loopback-inclusive flow interception (`NEFilterDataProvider`)**: Registers explicit loopback rules (`127.0.0.0/8`, `::1/128`) alongside default outbound filtering so local proxy sockets cannot bypass `handleNewFlow`. Uncached signature checks run asynchronously off the lease queue with bounded tickets and single-flow duplicate cancellation.
+2. **Kernel `audit_token_t` attribution & safe reclamation**: Verifies code signatures against Anthropic's Team ID (`Q6L2SF6YDW`), encloses `.app` helper bundles, walks same-user parent chains, and reclaims exited process generations only after both `audit_token` and independent PID probes report `ESRCH`.
+3. **Rolling Surge auditing & 6-second XPC permits**: On an independent control queue, `LocalSurgeAuditor` verifies Surge's signature, kernel listener ownership on `127.0.0.1:<port>`, `Rule` mode, disabled MITM/scripting/rewrite/temp rules, first `IN-PORT` rule pinned to Hysteria2 (with optional reviewed HTTPS backup and zero `DIRECT`), and consented `api.ipify.org` egress before renewing 6-second sequenced permits.
+4. **Immediate drift revocation**: Tracked sockets use periodic data-verdict windows rather than permanent one-shot allows. If a permit expires, Surge exits, network paths or proxies change (`NWPathMonitor` / `SCDynamicStore`), the Mac sleeps/wakes, or you pause checks, both new and already-open sockets are dropped.
+
+For the full Mermaid component diagram and subsystem breakdown, read [**ARCHITECTURE.md**](ARCHITECTURE.md).
+
+---
+
+## Inside This Repository
+
+| Directory / File | Responsibility |
+| :--- | :--- |
+| [`Guard/App/`](Guard/App) | AppKit editorial dashboard, compact menu bar popover, `GuardMenuIndicator` & `GuardDockIcon`, `SMAppService` login item, and 17 Xcode Canvas `#Preview` scenarios |
+| [`Guard/Shared/`](Guard/Shared) | Shared runtime/bundle identities, `ProcessIdentity`, probe models, and monotonic `GuardianTimer` |
+| [`Guard/Tests/`](Guard/Tests) | Hostless `XCTest` target (**00 Guard Tests**) and 925 offline protocol, lease, ancestry, UI state, and Dock sRGB pixel assertions |
+| [`Sources/`](Sources) | `LocalSurgeAuditor`, `FilterController`, `FilterSystemExtension`, XPC `FilterProtocol`, `PolicyEvidence`, and bilingual `Localization` |
+| [`NetworkFilter/`](NetworkFilter) | `NEFilterDataProvider` System Extension (`ClaudeConnectionFilter`) and C BSM `audit_token_t` bridge |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | End-to-end Mermaid architecture diagram, XPC lease protocol, and threat/coverage boundaries |
+| [`docs/`](docs) | Bilingual [Setup & Upgrade Guide](docs/UserGuide.md), [Validation Status](docs/FEATURE-STATUS.md), [Release Notes](docs/RELEASE-NOTES.md), and [Automated Releases](docs/AUTOMATED-RELEASES.md) |
+| [`scripts/`](scripts) | Universal 2 reproducible build, compile-time scope gate (`check_scope.py`), C `audit_token` liveness test, and CI release verification |
+
+---
 
 ## Install
 
-### Option 1: Homebrew (Recommended)
+### Option 1: Homebrew Cask (Recommended)
 
-The [Homebrew tap](https://github.com/LeiZiKang/homebrew-tap) distributes the Developer ID signed, Apple-notarized Universal 2 archive (**0.4.4 / build 13.0**):
+Distributed as a Developer ID signed, Apple-notarized Universal 2 app (`0.5.0 / build 25.0`) via [`LeiZiKang/homebrew-tap`](https://github.com/LeiZiKang/homebrew-tap):
 
 ```bash
 # Fresh install
@@ -59,18 +137,18 @@ brew update && brew upgrade --cask leizikang/tap/fuck-anthropic-guard
 
 ### Option 2: Direct Download
 
-Download the latest signed and notarized Universal 2 ZIP from [GitHub Releases](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest).
+Download the latest signed and notarized Universal 2 archive (`fuck-anthropic-guard-0.5.0.zip`) from [**GitHub Releases**](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest) and move `fuck-anthropic guard.app` into `/Applications`.
 
-### Before enabling protection
+### Before Enabling Protection
 
-Installing the app does **not** activate filtering or establish coverage. Protection requires:
-1. A separately configured Surge local listener with a first `IN-PORT` rule pinned to a supported Hysteria2 node.
-2. Valid code signing and explicit macOS approval for the Network System Extension.
-3. Closing Claude clients during initial setup or upgrades, keeping Surge running, and confirming readiness before reopening them.
+Installing the app bundle does **not** automatically install or activate network filtering. Before turning protection on:
+1. Configure a dedicated Surge local HTTP listener (e.g. `127.0.0.1:6154`) whose **first** effective rule is `IN-PORT,6154,<POLICY>` pinned to a supported Hysteria2 node (zero `DIRECT`).
+2. Save work and close running Claude clients during initial activation or System Extension upgrades while keeping Surge running.
+3. Follow the step-by-step [**Setup & Upgrade Guide**](docs/UserGuide.md) and wait until the Main Window, Menu Bar, and Dock badge all confirm readiness before reopening Claude.
 
-Read the [Setup & Upgrade Guide](docs/UserGuide.en.md) carefully before enabling or replacing an active filter.
+---
 
-## Develop safely
+## Develop Safely (Offline Preview & Canvas)
 
 ```bash
 git clone https://github.com/LeiZiKang/fuck-anthropic-guard.git
@@ -79,12 +157,14 @@ bash scripts/test.sh
 open "dist/guard/fuck-anthropic guard Preview.app"
 ```
 
-- The default **Preview** build runs exclusively on offline sample data and never activates the production Network Extension.
-- Open `ClaudeConnectionWatcher.xcodeproj` with the **01 Preview (Safe)** scheme for UI/state development. Canvas previews in `App/main.swift` cover ready, blocked, checking, and disabled states (`CCW_CANVAS` is enabled only in the Xcode Preview target; standalone CLI builds do not require the Canvas macro plugin).
-- Production schemes are build-only: `CCW_BUILD_MODE=host bash scripts/build.sh` compiles without installing; set `CCW_ARCHITECTURES='arm64 x86_64'` for Universal 2.
+- **Compile-time isolated Preview**: Default builds and Xcode Run (**01 Preview (Safe)**) compile strictly against in-memory sample data (`PreviewModel`) and never link or activate the production Network System Extension, Surge CLI, or Login Items.
+- **Hostless unit tests & Xcode Canvas**: Run **00 Guard Tests** in `ClaudeConnectionWatcher.xcodeproj` for fast hostless `XCTest` verification, or open [`Guard/App/GuardPreviews.swift`](Guard/App/GuardPreviews.swift) in Xcode Canvas to inspect all 17 standalone `#Preview` states across Dark/Light themes, Menu Bar popovers, and Dock badges.
+- **Build-only production compilation**: Run `CCW_BUILD_MODE=host bash scripts/build.sh` (add `CCW_ARCHITECTURES='arm64 x86_64'` for Universal 2) to compile the production host and System Extension bundles into `dist/` without installing them.
 
-## Privacy, security & documentation
+---
 
-- **Local-only metadata**: Process and connection records stay in memory on your Mac. Optional, user-consented egress checks query `api.ipify.org` through Surge without sending any Claude credentials.
-- **Docs**: [Setup & Upgrade Guide](docs/UserGuide.en.md) · [Release Notes](docs/RELEASE-NOTES.md) · [Validation Status](docs/FEATURE-STATUS.md) · [Security Model](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Branch & Release Workflow](docs/BRANCHES.md) · [Automated Releases](docs/AUTOMATED-RELEASES.md)
-- **License**: Released as open source under the [MIT License](LICENSE).
+## Security, Documentation & License
+
+- **Local-only data handling**: Connection metadata (latest 80 events) lives exclusively in filter memory and clears on extension restart. Consented egress probes query `api.ipify.org` through Surge with zero Claude account data.
+- **Documentation**: [Architecture](ARCHITECTURE.md) · [Setup & Upgrade Guide](docs/UserGuide.md) · [Release Notes](docs/RELEASE-NOTES.md) · [Validation Status](docs/FEATURE-STATUS.md) · [Security Model](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Automated Releases](docs/AUTOMATED-RELEASES.md)
+- **License**: Released under the [MIT License](LICENSE).

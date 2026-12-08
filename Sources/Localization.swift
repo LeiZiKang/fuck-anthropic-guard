@@ -12,7 +12,7 @@ enum AppLanguage: String {
 
 enum L10n {
     private static let lock = NSLock()
-    #if CCW_PREVIEW || CCW_RELAY
+    #if CCW_PREVIEW || CCW_RELAY || CCW_UNIT_TESTS
     private static var selected = AppLanguage.resolve(saved: nil, preferred: Locale.preferredLanguages)
     #else
     private static var selected = AppLanguage.resolve(saved: CommandLine.arguments.contains("--self-test") ? nil : UserDefaults.standard.string(forKey: "AppLanguage"),
@@ -22,7 +22,7 @@ enum L10n {
         get { lock.lock(); defer { lock.unlock() }; return selected }
         set {
             lock.lock(); selected = newValue; lock.unlock()
-            #if !CCW_PREVIEW && !CCW_RELAY
+            #if !CCW_PREVIEW && !CCW_RELAY && !CCW_UNIT_TESTS
             if !CommandLine.arguments.contains("--self-test") { UserDefaults.standard.set(newValue.rawValue, forKey: "AppLanguage") }
             #endif
         }
@@ -85,7 +85,7 @@ enum GuardString: CaseIterable {
   case .noServices: return LocalizedMessage("未找到Wi-Fi/以太网服务","No Wi-Fi or Ethernet services found")
   case .disableBeforeConfig: return LocalizedMessage("请先停用本App的保护，或等待配置状态确认。","Disable protection in this app first, or wait for configuration status to be confirmed.")
   case .surgeReadFailed: return LocalizedMessage("无法只读验证Surge；设置未保存。","Could not verify Surge in read-only mode. Settings were not saved.")
-  case .contractFailed: return LocalizedMessage("Surge配置尚不满足专用入口、置顶规则和单节点要求。请查看使用说明；本App不会替你修改Surge。","Surge does not meet the dedicated endpoint, first-rule, and single-node requirements. Read the user guide; this app will not change Surge for you.")
+  case .contractFailed: return LocalizedMessage("Surge配置尚不满足专用入口、置顶规则或受支持的代理策略要求。请查看使用说明；本App不会替你修改Surge。","Surge does not meet the dedicated endpoint, first-rule, or supported proxy policy requirements. Read the user guide; this app will not change Surge for you.")
   case .changedNotSaved: return LocalizedMessage("状态已变化，未保存。","The state changed. Settings were not saved.")
   case .configureFirst: return LocalizedMessage("请先配置并验证Surge专用入口","Configure and verify the dedicated Surge endpoint first")
   case .previewTitle: return LocalizedMessage("fuck-anthropic guard · 离线预览","fuck-anthropic guard · Offline Preview")
@@ -124,8 +124,8 @@ enum GuardString: CaseIterable {
   case .settingsTitle: return LocalizedMessage("验证Surge专用入口","Verify the dedicated Surge endpoint")
   case .settingsHelp: return LocalizedMessage("这不是Guard代理。请先阅读使用说明，并手动在Surge添加专用入口及置顶IN-PORT规则；共享6152/6153不支持，原有Xcode直连规则保持不变。保存会只读查询Surge并记录配置摘要，不保存代理密码。","This is not a Guard proxy. Read the guide, then manually add a dedicated listener and first IN-PORT rule in Surge. Shared ports 6152/6153 are unsupported. Keep existing Xcode direct rules. Saving reads Surge and records a configuration digest, not proxy passwords.")
   case .port: return LocalizedMessage("Surge专用HTTP端口","Dedicated Surge HTTP port")
-  case .exitIP: return LocalizedMessage("预期VPS出口IP","Expected VPS exit IP")
-  case .policy: return LocalizedMessage("单节点策略组","Single-node policy group")
+  case .exitIP: return LocalizedMessage("预期代理出口IP","Expected proxy exit IP")
+  case .policy: return LocalizedMessage("受保护策略组","Protected policy group")
   case .save: return LocalizedMessage("验证并保存","Verify and save")
   case .configIncomplete: return LocalizedMessage("配置不完整，或使用了共享代理端口。","Configuration is incomplete or uses a shared proxy port.")
   case .saved: return LocalizedMessage("配置已保存；系统保护尚需明确启用。","Configuration saved. System protection still needs to be explicitly enabled.")
