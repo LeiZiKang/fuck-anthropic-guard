@@ -102,4 +102,18 @@ class ReleaseTests(unittest.TestCase):
    with patch.object(r,'api',side_effect=RuntimeError('API failed')):
     with self.assertRaises(RuntimeError):r.restore_state(Path('/not-used'))
    gh.assert_not_called()
+ def test_sign_notarize_credential_boundaries(self):
+  import subprocess
+  script=Path(__file__).with_name('sign-notarize.sh')
+  subprocess.run(['bash','-n',str(script)],check=True)
+  base={'GITHUB_REPOSITORY':r.REPO,'GITHUB_REF':'refs/heads/main','RUNNER_ENVIRONMENT':'github-hosted',
+        'MACOS_CERTIFICATE_P12_BASE64':'Y2VydA==','MACOS_CERTIFICATE_PASSWORD':'pw',
+        'MACOS_HOST_PROFILE_BASE64':'aG9zdA==','MACOS_FILTER_PROFILE_BASE64':'ZmlsdGVy'}
+  for extra,expected in [({},'Missing required notarization secrets'),
+                         ({'NOTARY_API_KEY_P8':'-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----'},'Missing required secret: NOTARY_API_KEY_ID'),
+                         ({'NOTARY_API_KEY_P8':'x','NOTARY_API_KEY_ID':'KID1234567'},'Missing required secret: NOTARY_API_ISSUER_ID'),
+                         ({'APPLE_ID':'dev@example.com'},'Missing required notarization secrets')]:
+   res=subprocess.run(['bash',str(script)],env={'PATH':'/usr/bin:/bin',**base,**extra},capture_output=True,text=True)
+   self.assertEqual(res.returncode,2)
+   self.assertIn(expected,res.stderr)
 if __name__=='__main__':unittest.main()
