@@ -23,7 +23,17 @@ state="$PWD/dist/ci-state"
 mkdir -p "$work" "$state"
 chmod 700 "$work"
 keychain="$work/release.keychain-db"
+orig_keychains=()
+while IFS= read -r line; do
+ line="${line#"${line%%[![:space:]]*}"}"
+ line="${line#\"}"
+ line="${line%\"}"
+ [[ -n "$line" ]] && orig_keychains+=("$line")
+done < <(security list-keychains -d user)
 cleanup() {
+ if (( ${#orig_keychains[@]} > 0 )); then
+  security list-keychains -d user -s "${orig_keychains[@]}" >/dev/null 2>&1 || true
+ fi
  security delete-keychain "$keychain" >/dev/null 2>&1 || true
  python3 - "$work" <<'PY'
 import pathlib,shutil,sys
@@ -52,14 +62,19 @@ printf '::add-mask::%s\n' "$keychain_password"
 security create-keychain -p "$keychain_password" "$keychain"
 security set-keychain-settings -lut 21600 "$keychain"
 security unlock-keychain -p "$keychain_password" "$keychain"
+security list-keychains -d user -s "$keychain" ${orig_keychains[@]+"${orig_keychains[@]}"}
+curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$work/DeveloperIDG2CA.cer"
+echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $work/DeveloperIDG2CA.cer" | shasum -a 256 -c - >/dev/null
+security import "$work/DeveloperIDG2CA.cer" -k "$keychain" >/dev/null
 security import "$work/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
 identity=$(security find-identity -v -p codesigning "$keychain" | sed -nE '/Developer ID Application:.*\(Y355LMZA6C\)/s/.* ([A-F0-9]{40}) .*/\1/p')
 [[ "$identity" =~ ^[A-F0-9]{40}$ ]] || { echo 'Expected exactly one matching Developer ID identity' >&2; exit 2; }
 if [[ "$notary_mode" == api_key ]]; then
- notary_store=(--key "$work/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER_ID")
+ notary_auth=(--key "$work/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER_ID")
 else
- notary_store=(--apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id Y355LMZA6C)
+ xcrun notarytool store-credentials guard-ci --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id Y355LMZA6C --keychain "$keychain" >/dev/null
+ notary_auth=(--keychain-profile guard-ci --keychain "$keychain")
 fi
 app="$state/fuck-anthropic guard.app"
 if [[ -f "$state/notary-state.json" ]]; then
@@ -86,17 +101,15 @@ PY
  codesign --force --options runtime --timestamp --keychain "$keychain" --entitlements NetworkFilter/Host.entitlements --sign "$identity" "$app"
  codesign --verify --all-architectures --deep --strict "$app"
  ditto -c -k --keepParent --sequesterRsrc "$app" "$state/notary-input.zip"
- xcrun notarytool store-credentials guard-ci "${notary_store[@]}" --keychain "$keychain" >/dev/null
- xcrun notarytool submit "$state/notary-input.zip" --keychain-profile guard-ci --keychain "$keychain" --output-format json > "$work/submit.json"
+ xcrun notarytool submit "$state/notary-input.zip" "${notary_auth[@]}" --output-format json > "$work/submit.json"
  python3 - "$work/submit.json" "$state" <<'PY'
 import hashlib,json,os,pathlib,sys
 p=pathlib.Path(sys.argv[2]);r=json.loads(pathlib.Path(sys.argv[1]).read_text());(p/'notary-state.json').write_text(json.dumps({'source_commit':os.environ['GITHUB_SHA'],'id':r['id'],'input_sha256':hashlib.sha256((p/'notary-input.zip').read_bytes()).hexdigest()},indent=2))
 PY
 fi
-xcrun notarytool store-credentials guard-ci "${notary_store[@]}" --keychain "$keychain" >/dev/null
 submission=$(python3 -c 'import json;print(json.load(open("dist/ci-state/notary-state.json"))["id"])')
 # A timeout retains the submission and exact signed input for a failed-job rerun.
-xcrun notarytool wait "$submission" --keychain-profile guard-ci --keychain "$keychain" --timeout 20m --output-format json > "$state/notary-result.json"
+xcrun notarytool wait "$submission" "${notary_auth[@]}" --timeout 20m --output-format json > "$state/notary-result.json"
 python3 - "$state/notary-result.json" <<'PY'
 import json,sys
 assert json.load(open(sys.argv[1]))['status']=='Accepted','Notarization has not been accepted'
