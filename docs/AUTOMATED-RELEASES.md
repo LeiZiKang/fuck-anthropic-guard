@@ -20,8 +20,9 @@ Configure the following in this repository (or its `release` environment). Never
 | `MACOS_CERTIFICATE_PASSWORD` | Password for that P12 |
 | `MACOS_HOST_PROFILE_BASE64` | Developer ID host provisioning profile |
 | `MACOS_FILTER_PROFILE_BASE64` | Developer ID content-filter provisioning profile |
-| `APPLE_ID` | Apple account used for notarization |
-| `APPLE_APP_PASSWORD` | Its app-specific notarization password |
+| `NOTARY_API_KEY_P8` | App Store Connect team API private key (`.p8`, raw PEM or base64-encoded PEM) |
+| `NOTARY_API_KEY_ID` | App Store Connect API Key ID |
+| `NOTARY_API_ISSUER_ID` | App Store Connect API Issuer ID (UUID); legacy `APPLE_ID` + `APPLE_APP_PASSWORD` fallback is also accepted when `NOTARY_API_KEY_*` is unset |
 | `HOMEBREW_TAP_SSH_KEY` | Dedicated SSH deploy key with write access only to homebrew-tap; respect branch protections |
 
 The built-in workflow token publishes the Guard release. The tap uses a repository-scoped deploy key, not a broad personal `gh` OAuth token. Host keys come from GitHub's HTTPS metadata API and are checked strictly. Certificate/password extraction may require macOS user-presence authorization even after task approval; do not alter key ACLs to bypass it.

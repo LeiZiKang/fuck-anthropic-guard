@@ -3,9 +3,21 @@
 set -euo pipefail
 set +x
 [[ "${GITHUB_REPOSITORY:-}" == LeiZiKang/fuck-anthropic-guard && "${GITHUB_REF:-}" == refs/heads/main && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
-for name in MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_HOST_PROFILE_BASE64 MACOS_FILTER_PROFILE_BASE64 APPLE_ID APPLE_APP_PASSWORD; do
+for name in MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_HOST_PROFILE_BASE64 MACOS_FILTER_PROFILE_BASE64; do
  [[ -n "${!name:-}" ]] || { echo "Missing required secret: $name" >&2; exit 2; }
 done
+notary_mode=""
+if [[ -n "${NOTARY_API_KEY_P8:-}" || -n "${NOTARY_API_KEY_ID:-}" || -n "${NOTARY_API_ISSUER_ID:-}" ]]; then
+ for name in NOTARY_API_KEY_P8 NOTARY_API_KEY_ID NOTARY_API_ISSUER_ID; do
+  [[ -n "${!name:-}" ]] || { echo "Missing required secret: $name" >&2; exit 2; }
+ done
+ notary_mode=api_key
+elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
+ notary_mode=apple_id
+else
+ echo "Missing required notarization secrets: set NOTARY_API_KEY_P8, NOTARY_API_KEY_ID, and NOTARY_API_ISSUER_ID (preferred) or APPLE_ID and APPLE_APP_PASSWORD" >&2
+ exit 2
+fi
 work="${RUNNER_TEMP:?}/guard-signing-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 state="$PWD/dist/ci-state"
 mkdir -p "$work" "$state"
@@ -19,11 +31,20 @@ p=pathlib.Path(sys.argv[1]);assert p.name.startswith('guard-signing-');shutil.rm
 PY
 }
 trap cleanup EXIT
-python3 - "$work" <<'PY'
+NOTARY_MODE="$notary_mode" python3 - "$work" <<'PY'
 import base64,os,pathlib,secrets,sys
 p=pathlib.Path(sys.argv[1])
 for env,name in [('MACOS_CERTIFICATE_P12_BASE64','certificate.p12'),('MACOS_HOST_PROFILE_BASE64','host.provisionprofile'),('MACOS_FILTER_PROFILE_BASE64','filter.provisionprofile')]:
  data=base64.b64decode(os.environ[env],validate=True);(p/name).write_bytes(data);os.chmod(p/name,0o600)
+if os.environ.get('NOTARY_MODE')=='api_key':
+ raw=os.environ['NOTARY_API_KEY_P8'].strip()
+ if '-----BEGIN ' in raw:
+  p8=(raw.replace('\\n','\n').strip()+'\n').encode('utf-8')
+ else:
+  p8=base64.b64decode(''.join(raw.split()),validate=True)
+ if b'-----BEGIN ' not in p8 or b'-----END ' not in p8:
+  raise SystemExit('NOTARY_API_KEY_P8 must be a PEM or base64-encoded PEM private key')
+ (p/'notary.p8').write_bytes(p8);os.chmod(p/'notary.p8',0o600)
 (p/'keychain-password').write_text(secrets.token_urlsafe(40));os.chmod(p/'keychain-password',0o600)
 PY
 keychain_password=$(cat "$work/keychain-password")
@@ -35,6 +56,11 @@ security import "$work/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -k "$ke
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
 identity=$(security find-identity -v -p codesigning "$keychain" | sed -nE '/Developer ID Application:.*\(Y355LMZA6C\)/s/.* ([A-F0-9]{40}) .*/\1/p')
 [[ "$identity" =~ ^[A-F0-9]{40}$ ]] || { echo 'Expected exactly one matching Developer ID identity' >&2; exit 2; }
+if [[ "$notary_mode" == api_key ]]; then
+ notary_store=(--key "$work/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER_ID")
+else
+ notary_store=(--apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id Y355LMZA6C)
+fi
 app="$state/fuck-anthropic guard.app"
 if [[ -f "$state/notary-state.json" ]]; then
  python3 - "$state" <<'PY'
@@ -60,14 +86,14 @@ PY
  codesign --force --options runtime --timestamp --keychain "$keychain" --entitlements NetworkFilter/Host.entitlements --sign "$identity" "$app"
  codesign --verify --all-architectures --deep --strict "$app"
  ditto -c -k --keepParent --sequesterRsrc "$app" "$state/notary-input.zip"
- xcrun notarytool store-credentials guard-ci --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id Y355LMZA6C --keychain "$keychain" >/dev/null
+ xcrun notarytool store-credentials guard-ci "${notary_store[@]}" --keychain "$keychain" >/dev/null
  xcrun notarytool submit "$state/notary-input.zip" --keychain-profile guard-ci --keychain "$keychain" --output-format json > "$work/submit.json"
  python3 - "$work/submit.json" "$state" <<'PY'
 import hashlib,json,os,pathlib,sys
 p=pathlib.Path(sys.argv[2]);r=json.loads(pathlib.Path(sys.argv[1]).read_text());(p/'notary-state.json').write_text(json.dumps({'source_commit':os.environ['GITHUB_SHA'],'id':r['id'],'input_sha256':hashlib.sha256((p/'notary-input.zip').read_bytes()).hexdigest()},indent=2))
 PY
 fi
-xcrun notarytool store-credentials guard-ci --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id Y355LMZA6C --keychain "$keychain" >/dev/null
+xcrun notarytool store-credentials guard-ci "${notary_store[@]}" --keychain "$keychain" >/dev/null
 submission=$(python3 -c 'import json;print(json.load(open("dist/ci-state/notary-state.json"))["id"])')
 # A timeout retains the submission and exact signed input for a failed-job rerun.
 xcrun notarytool wait "$submission" --keychain-profile guard-ci --keychain "$keychain" --timeout 20m --output-format json > "$state/notary-result.json"
