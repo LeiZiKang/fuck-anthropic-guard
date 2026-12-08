@@ -1,5 +1,7 @@
 # 0.5.0 / build 25.0
 
+**English** | [简体中文](RELEASE-NOTES.zh-CN.md)
+
 Feature, reliability, and editorial UI release bringing synchronized Menu Bar & Dock protection indicators, protected Claude launch, opt-in Login Item startup, explicit paused-check handling, and filter/auditor performance hardening.
 
 ## Highlights

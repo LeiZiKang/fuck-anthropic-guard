@@ -73,8 +73,8 @@ CLEAN
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/Resources/Watcher.icns" "$app/Contents/Resources/Watcher.icns"
 for lang in en zh-Hans; do cp -R "$root/Resources/$lang.lproj" "$app/Contents/Resources/"; done
-cp "$root/docs/UserGuide.en.html" "$app/Contents/Resources/UserGuide.en.html"
-[[ ! -f "$root/docs/UserGuide.html" ]] || cp "$root/docs/UserGuide.html" "$app/Contents/Resources/UserGuide.html"
+cp "$root/docs/UserGuide.html" "$app/Contents/Resources/UserGuide.html"
+[[ ! -f "$root/docs/UserGuide.zh-CN.html" ]] || cp "$root/docs/UserGuide.zh-CN.html" "$app/Contents/Resources/UserGuide.zh-CN.html"
 if [[ "$mode" == preview ]]; then cp "$root/Preview/Info.plist" "$app/Contents/Info.plist"
 else "$CCW_PYTHON" "$root/scripts/mach_service_metadata.py" --host "$root/Info.plist" --host-output "$app/Contents/Info.plist"; fi
 archs="${CCW_ARCHITECTURES:-$(uname -m)}"; bins=(); filterbins=()

@@ -32,6 +32,21 @@ Credential Archives/
 DerivedData/
 *.xcuserstate
 
-# Local agent notes and personal planning files must never enter the public repo.
+# Local agent memory, worktrees, and personal planning files must never enter the public repo.
 .agent-memory/
+.claude/
+.codex/
+.cursor/
+.gemini/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
 todo.md
+TODO.md
+idea.md
+ideas/
+notes/
+ROADMAP*
+PLAN*
+PRD*.md
+docs/PRD*.md

@@ -290,7 +290,10 @@ extension AppDelegate {
     }
 
     @objc func manual() {
-        if let url = Bundle.main.url(forResource: L10n.language == .english ? "UserGuide.en" : "UserGuide", withExtension: "html") {
+        let preferred = L10n.language == .english ? "UserGuide" : "UserGuide.zh-CN"
+        let fallback = L10n.language == .english ? "UserGuide.en" : "UserGuide"
+        if let url = Bundle.main.url(forResource: preferred, withExtension: "html")
+            ?? Bundle.main.url(forResource: fallback, withExtension: "html") {
             NSWorkspace.shared.open(url)
         }
     }

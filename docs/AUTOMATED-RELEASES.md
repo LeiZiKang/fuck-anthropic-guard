@@ -37,4 +37,4 @@ The signing job creates and deletes its own temporary keychain. It validates ZIP
 - Orphan tag or incomplete release: stop for maintainer recovery; do not force-retag or clobber an asset.
 - Newer version already published: the old run stops rather than moving Latest or the tap backwards.
 
-This automation does not update the maintainer's installed app, activate system filtering, modify Surge, or claim untested runtime scenarios passed. The separate release skill remains a deferred todo; this pipeline does not install it.
+This automation does not update the maintainer's installed app, activate system filtering, modify Surge, or claim untested runtime scenarios passed.

@@ -22,7 +22,7 @@
 		45618B01E2545228A81BB656 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E56B57FC1DBA7272CAC9E78 /* main.swift */; };
 		4BA337E4B280B498B2111F02 /* FilterProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91DD48A342B9002D1BD39436 /* FilterProtocol.swift */; };
 		4F469B8C3E2A303101C25329 /* UserGuide.html in Resources */ = {isa = PBXBuildFile; fileRef = C16AEB28B181A5969B6A473B /* UserGuide.html */; };
-		57209DAA3D868B3B33AE9847 /* UserGuide.en.html in Resources */ = {isa = PBXBuildFile; fileRef = 32A8B885E97E29217D100BEA /* UserGuide.en.html */; };
+		57209DAA3D868B3B33AE9847 /* UserGuide.zh-CN.html in Resources */ = {isa = PBXBuildFile; fileRef = 32A8B885E97E29217D100BEA /* UserGuide.zh-CN.html */; };
 		59F813DF2C7CD89EF84D1E43 /* ProcessInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD41FCAFEE396EFE6CF63C3C /* ProcessInventory.swift */; };
 		5DA48EC240C18E723172F9CA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E56B57FC1DBA7272CAC9E78 /* main.swift */; };
 		5E733438DE97889D4B0ABFE8 /* ProcessAncestry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B1D51116CC3AF14C861F8D /* ProcessAncestry.swift */; };
@@ -55,7 +55,7 @@
 		E3B182774192E09F165D226D /* AuditToken.c in Sources */ = {isa = PBXBuildFile; fileRef = FD8B5EF49BDB58C7A21A309F /* AuditToken.c */; };
 		E47885DDCBF8D6EBAA9F4526 /* ProbeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1C1CA92262C10D0F05D97E /* ProbeModel.swift */; };
 		F58B0674901F5745E111F3D4 /* RouteRequirements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A20208A7A5656DF082C6749 /* RouteRequirements.swift */; };
-		FE99DD26244A17328E234FB0 /* UserGuide.en.html in Resources */ = {isa = PBXBuildFile; fileRef = 32A8B885E97E29217D100BEA /* UserGuide.en.html */; };
+		FE99DD26244A17328E234FB0 /* UserGuide.zh-CN.html in Resources */ = {isa = PBXBuildFile; fileRef = 32A8B885E97E29217D100BEA /* UserGuide.zh-CN.html */; };
 		03E4F5F3F17DB93B771D4CD2 /* GuardMenuIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9779ECCEBC49FB4F8DBF6C33 /* GuardMenuIndicator.swift */; };
 		01366C1D1E08352694E82109 /* GuardTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAF43F7C27C8E656A6DCFE0 /* GuardTheme.swift */; };
 		A96ED31BFDE8285E98214FBF /* GuardLoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12FF948DEFE34225AD54C992 /* GuardLoginItem.swift */; };
@@ -150,7 +150,7 @@
 		04E207677EA98814C495ACF4 /* check_scope.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; name = check_scope.py; path = scripts/check_scope.py; sourceTree = SOURCE_ROOT; };
 		09C2A2982D80675CCEAB18FD /* com.leizikang.claude-connection-watcher.filter.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = "com.leizikang.claude-connection-watcher.filter.systemextension"; sourceTree = BUILT_PRODUCTS_DIR; };
 		0CE666DF7DC9A637BB7CE9BE /* publish-release.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "publish-release.sh"; path = "scripts/publish-release.sh"; sourceTree = SOURCE_ROOT; };
-		0EB564C3D478B0915721B57C /* PRD.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = PRD.md; path = docs/PRD.md; sourceTree = SOURCE_ROOT; };
+		0EB564C3D478B0915721B57C /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ARCHITECTURE.md; sourceTree = SOURCE_ROOT; };
 		11AF7625E4B578F461C9A772 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Localization.swift; path = Sources/Localization.swift; sourceTree = SOURCE_ROOT; };
 		16DDDC6F8B190FE7DE9F5450 /* GuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GuardTests.swift; path = Guard/Tests/GuardTests.swift; sourceTree = SOURCE_ROOT; };
 		174FBB6D931783E323A6D75B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = main.swift; path = NetworkFilter/Sources/main.swift; sourceTree = SOURCE_ROOT; };
@@ -159,7 +159,7 @@
 		2757B4990068BF4A1E52D35F /* ProcessIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessIdentity.swift; path = Guard/Shared/ProcessIdentity.swift; sourceTree = SOURCE_ROOT; };
 		2E56B57FC1DBA7272CAC9E78 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = main.swift; path = Guard/App/main.swift; sourceTree = SOURCE_ROOT; };
 		2EE40D53B253B35677C99294 /* Filter.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Filter.entitlements; path = NetworkFilter/Filter.entitlements; sourceTree = SOURCE_ROOT; };
-		32A8B885E97E29217D100BEA /* UserGuide.en.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = UserGuide.en.html; path = docs/UserGuide.en.html; sourceTree = SOURCE_ROOT; };
+		32A8B885E97E29217D100BEA /* UserGuide.zh-CN.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = "UserGuide.zh-CN.html"; path = "docs/UserGuide.zh-CN.html"; sourceTree = SOURCE_ROOT; };
 		34710052A7BD20E13603ACBD /* CommandRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CommandRunner.swift; path = Sources/CommandRunner.swift; sourceTree = SOURCE_ROOT; };
 		3735A7F817E7484BAE92A9C9 /* PolicyEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PolicyEvidence.swift; path = Sources/PolicyEvidence.swift; sourceTree = SOURCE_ROOT; };
 		43E207513EAA4E515529EAEE /* README.zh-CN.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "README.zh-CN.md"; sourceTree = SOURCE_ROOT; };
@@ -172,7 +172,6 @@
 		64D8C1956E23F30196DC2D7A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Preview/Info.plist; sourceTree = SOURCE_ROOT; };
 		72C358936A0DFB1D90308632 /* LocalSurgeAuditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalSurgeAuditor.swift; path = Sources/LocalSurgeAuditor.swift; sourceTree = SOURCE_ROOT; };
 		731E26C87839D6F52BEA34F0 /* GuardianTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GuardianTimer.swift; path = Guard/Shared/GuardianTimer.swift; sourceTree = SOURCE_ROOT; };
-		7479CB6A1714EE3B72C828DF /* BRANCHES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = BRANCHES.md; path = docs/BRANCHES.md; sourceTree = SOURCE_ROOT; };
 		7A20208A7A5656DF082C6749 /* RouteRequirements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteRequirements.swift; path = Sources/RouteRequirements.swift; sourceTree = SOURCE_ROOT; };
 		8731C79D305C8FC05705A446 /* RuntimeIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RuntimeIdentity.swift; path = Guard/Shared/RuntimeIdentity.swift; sourceTree = SOURCE_ROOT; };
 		89645843278FEB10A77C3254 /* xcode-prepare-metadata.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "xcode-prepare-metadata.sh"; path = "scripts/xcode-prepare-metadata.sh"; sourceTree = SOURCE_ROOT; };
@@ -183,7 +182,6 @@
 		9872A96C648349F24A25280A /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = SOURCE_ROOT; };
 		9A1C1CA92262C10D0F05D97E /* ProbeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProbeModel.swift; path = Guard/Shared/ProbeModel.swift; sourceTree = SOURCE_ROOT; };
 		9C0AD395B4B6957391EACA63 /* build.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = build.sh; path = scripts/build.sh; sourceTree = SOURCE_ROOT; };
-		9E4EFAE484F2F406E555F685 /* PRD.en.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = PRD.en.md; path = docs/PRD.en.md; sourceTree = SOURCE_ROOT; };
 		AA1C85EF845C1A2B36063B37 /* test.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = test.sh; path = scripts/test.sh; sourceTree = SOURCE_ROOT; };
 		AD65FC211542B5813F0D9081 /* AppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = AppIcon.png; path = Resources/AppIcon.png; sourceTree = SOURCE_ROOT; };
 		BD41FCAFEE396EFE6CF63C3C /* ProcessInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessInventory.swift; path = Sources/ProcessInventory.swift; sourceTree = SOURCE_ROOT; };
@@ -282,12 +280,10 @@
 			children = (
 				9872A96C648349F24A25280A /* README.md */,
 				43E207513EAA4E515529EAEE /* README.zh-CN.md */,
+				0EB564C3D478B0915721B57C /* ARCHITECTURE.md */,
 				C16AEB28B181A5969B6A473B /* UserGuide.html */,
-				32A8B885E97E29217D100BEA /* UserGuide.en.html */,
-				0EB564C3D478B0915721B57C /* PRD.md */,
-				9E4EFAE484F2F406E555F685 /* PRD.en.md */,
+				32A8B885E97E29217D100BEA /* UserGuide.zh-CN.html */,
 				D24EA15FA4E4C09C8075B09B /* FEATURE-STATUS.md */,
-				7479CB6A1714EE3B72C828DF /* BRANCHES.md */,
 			);
 			name = Documentation;
 			sourceTree = "<group>";
@@ -539,7 +535,7 @@
 				6587D8BCA2641750C8729129 /* Watcher.icns in Resources */,
 				4F469B8C3E2A303101C25329 /* UserGuide.html in Resources */,
 				101F83E89899977A3D6CB9D6 /* InfoPlist.strings in Resources */,
-				FE99DD26244A17328E234FB0 /* UserGuide.en.html in Resources */,
+				FE99DD26244A17328E234FB0 /* UserGuide.zh-CN.html in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -550,7 +546,7 @@
 				13BFCF4A77A0B2A2CB4D7689 /* Watcher.icns in Resources */,
 				D6CE6CE05E445B0AB086060F /* UserGuide.html in Resources */,
 				771770482261BF7B3F8B43D1 /* InfoPlist.strings in Resources */,
-				57209DAA3D868B3B33AE9847 /* UserGuide.en.html in Resources */,
+				57209DAA3D868B3B33AE9847 /* UserGuide.zh-CN.html in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

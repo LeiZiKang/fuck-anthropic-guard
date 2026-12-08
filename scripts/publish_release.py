@@ -30,8 +30,8 @@ def stop(message):
 
 def publication_target():
     branch = git('branch', '--show-current')
-    if not branch.startswith('codex/feature-'):
-        stop('Publish only from a reviewed codex/feature- branch, never directly to main.')
+    if not branch.startswith(('feature/', 'release/', 'codex/feature-')):
+        stop('Publish only from a reviewed feature/ or release/ branch, never directly to main.')
     if any(git('remote', 'get-url', *args, 'origin') != ORIGIN for args in [(), ('--push',)]):
         stop('Unexpected publication remote.')
     if git('status', '--porcelain'):
@@ -92,7 +92,7 @@ def reuse_candidate(previous, previous_dir, tag, version, build, head):
         stop('Source tag does not match artifact source.')
     # Only publication metadata/docs may differ. Never reuse a binary after runtime edits.
     changed = git('diff', '--name-only', source, head).splitlines()
-    allowed = {'README.md', 'README.zh-CN.md', 'todo.md',
+    allowed = {'README.md', 'README.zh-CN.md', 'ARCHITECTURE.md',
                'scripts/publish_release.py', 'scripts/test_publish_release.py'}
     if any(path not in allowed and not path.startswith('docs/') for path in changed):
         stop('Runtime/build inputs changed; cannot promote the existing binary.')
