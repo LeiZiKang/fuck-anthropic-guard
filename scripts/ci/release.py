@@ -249,6 +249,17 @@ def update_cask(text, version, digest):
     if n!=1:raise ValueError('Cask SHA stanza not found')
     return text
 
+def normalize_ssh_key(raw):
+    import base64
+    s=raw.strip()
+    if '-----BEGIN ' not in s:
+        try:s=base64.b64decode(''.join(s.split()),validate=True).decode('utf-8').strip()
+        except Exception:raise ValueError('HOMEBREW_TAP_SSH_KEY is not a valid PEM/OpenSSH key') from None
+    s=s.replace('\r\n','\n').replace('\\n','\n').strip()
+    if '-----BEGIN ' not in s or '-----END ' not in s:
+        raise ValueError('HOMEBREW_TAP_SSH_KEY lacks PEM/OpenSSH header or footer')
+    return s+'\n'
+
 def tap(manifest):
     trusted_main();version,build=metadata();ensure_not_older(version)
     verified=json.loads(manifest.read_text())
@@ -266,13 +277,14 @@ def tap(manifest):
     if text==updated:print('Homebrew already matches; no mutation');return
     key=os.environ.get('HOMEBREW_TAP_SSH_KEY')
     if not key:raise ValueError('Missing HOMEBREW_TAP_SSH_KEY')
+    normalized_key=normalize_ssh_key(key)
     # Verify the actual public bytes, not only API metadata.
     with tempfile.TemporaryDirectory() as tmp:
         gh('release','download','v'+version,'--repo',REPO,'--pattern',asset['name'],'--dir',tmp)
         if sha(Path(tmp)/asset['name'])!=digest:raise ValueError('Public download hash mismatch')
     ensure_not_older(version)
     with tempfile.TemporaryDirectory(prefix='guard-tap-') as tmp:
-        work=Path(tmp);private=work/'key';private.write_text(key);private.chmod(0o600)
+        work=Path(tmp);private=work/'key';private.write_text(normalized_key);private.chmod(0o600)
         hostkeys=api('meta')['ssh_keys']
         if not hostkeys:raise ValueError('GitHub SSH host keys unavailable')
         known=work/'known_hosts';known.write_text(''.join('github.com '+value+'\n' for value in hostkeys))
