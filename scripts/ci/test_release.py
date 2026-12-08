@@ -116,4 +116,11 @@ class ReleaseTests(unittest.TestCase):
    res=subprocess.run(['bash',str(script)],env={'PATH':'/usr/bin:/bin',**base,**extra},capture_output=True,text=True)
    self.assertEqual(res.returncode,2)
    self.assertIn(expected,res.stderr)
+ def test_ssh_key_normalization_ensures_trailing_newline(self):
+  sample='-----BEGIN OPENSSH PRIVATE KEY-----\nZmFrZQ==\n-----END OPENSSH PRIVATE KEY-----'
+  for variant in [sample, sample.replace('\n','\r\n'), base64.b64encode(sample.encode()).decode()]:
+   out=r.normalize_ssh_key(variant)
+   self.assertTrue(out.endswith('\n') and not out.endswith('\n\n'))
+  for bad in ['not-a-key', '-----BEGIN OPENSSH PRIVATE KEY-----\ntruncated']:
+   with self.assertRaises(ValueError):r.normalize_ssh_key(bad)
 if __name__=='__main__':unittest.main()
