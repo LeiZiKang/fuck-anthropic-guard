@@ -12,7 +12,7 @@
 </p>
 
 > [!IMPORTANT]
-> **Read before using (`v0.5.0` · MIT open source · protection is strictly opt-in):**
+> **Read before using (`v0.6.0` · MIT open source · protection is strictly opt-in):**
 > - **Not a VPN, proxy, or account-safety guarantee.** Surge forwards all network traffic; Guard only inspects and filters local sockets on your Mac. It cannot prevent account holds, identity checks, billing reviews, or enforcement driven by Anthropic's server-side signals.
 > - **Independent project.** Not affiliated with, endorsed by, or sponsored by Anthropic or Surge.
 
@@ -61,7 +61,7 @@ See [**ARCHITECTURE.md**](./ARCHITECTURE.md) for the full subsystem diagram, XPC
 | :--- | :--- | :--- |
 | **Homebrew Cask** *(recommended)* | `brew install --cask leizikang/tap/fuck-anthropic-guard` | Developer ID signed, Apple notarized Universal 2 (`arm64` + `x86_64`), macOS 14+ |
 | **Upgrade via Homebrew** | `brew update && brew upgrade --cask leizikang/tap/fuck-anthropic-guard` | Quit Claude clients before upgrading the Network System Extension |
-| **Direct ZIP** | [GitHub Releases (`v0.5.0`)](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest) | Move `fuck-anthropic guard.app` into `/Applications` |
+| **Direct ZIP** | [GitHub Releases (`v0.6.0`)](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest) | Move `fuck-anthropic guard.app` into `/Applications` |
 | **Setup & Upgrade Guide** | [User Guide](./docs/UserGuide.md) · [Interactive Web Guide](https://leizikang.github.io/fuck-anthropic-guard/UserGuide.html) | Required Surge `IN-PORT` rule setup and macOS extension approval |
 
 Installing the app **never** activates network filtering automatically. Configure a dedicated Surge local HTTP listener (e.g. `127.0.0.1:6154`) whose **first** effective rule is `IN-PORT,6154,<POLICY>` pinned to Hysteria2 (zero `DIRECT`), then follow the [Setup & Upgrade Guide](./docs/UserGuide.md).

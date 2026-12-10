@@ -49,12 +49,14 @@ MITM、脚本、重写及临时规则必须关闭或为空；不支持或发生�
 3. **验证并保存**会只读查询官方签名的 Surge CLI 与生效配置，保存非秘密条件及路径摘要，绝不保存节点密码。
 4. 点击 **启用保护…** 并完成 macOS 扩展授权；经同意的不含账号出口探针通过 Surge 访问 `api.ipify.org`。
 5. 可在“设置与诊断”按需开启 **登录 Mac 后自动启动 Guard**：通过 macOS 登录项仅自动打开 Guard（不会自动启动 Claude），在路径核验通过前保持阻断。
+6. **受控热重载**：后续修改 Surge 的 `[General]`、`[Proxy]`、`[Proxy Group]` 或 `[Host]` 且仍满足安全契约时，Guard 会保持阻断并在主卡片提供 **审阅并热更新…**；审阅非秘密摘要与区块统计并批准后即可不断开保护原子同步新绑定。
 
-## 5. 受保护启动客户端
+## 5. 受保护启动与自更新客户端
 
 已识别客户端必须连接专用本机 TCP 入口；外网直连、其他端口和直接 UDP/QUIC 会被丢弃。普通从访达或系统启动台直接打开的 Claude Desktop 可能未走专用入口而被拦截。
 
 - **界面一键启动**：当保护已就绪且过滤器心跳新鲜时，主窗口与菜单栏弹窗中的 **受保护启动 Claude** 按钮可用。点击后会先校验 `/Applications/Claude.app` 官方签名与 Surge 专用端口监听，再自动注入专用代理环境变量与 Chromium 参数启动新进程（若 Claude 已在运行，不会强退或重启已有任务）。
+- **Claude Desktop 受控自更新窗口**：由于 macOS Squirrel / `NSURLSession` 会忽略 Chromium 代理参数，可在保护就绪时于「设置与诊断」开启 **允许 Claude 自更新 (15m)**。该限时窗口仅允许直系 Anthropic 签名的 Claude Desktop 经 TCP 访问已验证 Surge 二级回环代理或 `downloads.claude.ai:443` / `releases.claude.com:443`，检测到升级后自动关闭并提供一键 **受保护重启 Claude**，到期、休眠或路径漂移时立即撤销。
 - **命令行辅助启动**：也可使用随附脚本启动桌面版或原生 CLI：
 
 ```bash
@@ -80,4 +82,4 @@ bash scripts/launch-claude-via-surge.sh cli 6154
 
 周期性配置与出口检查不是逐包密码学证明。物理断网恢复、整机重启/唤醒、过滤器崩溃、开机早期流量及未知归属仍需单独实机验收。签名和公证不构成零 IP 暴露或账号安全保证，详见[安全模型](../SECURITY.zh-CN.md)和[验证状态](FEATURE-STATUS.zh-CN.md)。
 
-开发默认使用无宿主 **00 Guard Tests** 与离线 **01 Preview (Safe)**。`Guard/App/GuardPreviews.swift` 中的 17 个 `#Preview` 通过 Xcode Canvas 离线审阅主窗口、菜单栏弹窗与 Dock 角标各状态；生产 scheme 仅构建不激活。详见[贡献指南](../CONTRIBUTING.zh-CN.md)。
+开发默认使用无宿主 **00 Guard Tests** 与离线 **01 Preview (Safe)**。`Guard/App/GuardPreviews.swift` 中的 20 个 `#Preview` 通过 Xcode Canvas 离线审阅主窗口、菜单栏弹窗与 Dock 角标各状态；生产 scheme 仅构建不激活。详见[贡献指南](../CONTRIBUTING.zh-CN.md)。
