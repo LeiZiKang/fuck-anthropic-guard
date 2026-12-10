@@ -2,7 +2,7 @@
   "generatedAt": "2026-12-10",
   "startDate": "2026-11-11",
   "latestDate": "2026-12-10",
-  "totalCommits": 50,
+  "totalCommits": 52,
   "activeDays": 9,
   "windowDays": 30,
   "days": [
@@ -154,8 +154,8 @@
     },
     {
       "date": "2026-12-10",
-      "commits": 2,
-      "cumulative": 50,
+      "commits": 4,
+      "cumulative": 52,
       "milestone": "v0.6.0"
     }
   ]

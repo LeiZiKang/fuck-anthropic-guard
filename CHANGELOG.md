@@ -11,13 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - **Controlled Hot Reload**: Review and atomically sync valid Surge profile digest updates without disabling the Network System Extension (`HotReloadReviewSheet`, `ControlledHotReload`, `FilterHotReload`, XPC `reloadBinding` with compare-and-swap digest, monotonic `sequenceGate`, pre-commit live Surge re-verification, automatic `NEFilterManager` rollback on error/timeout/disconnect, and fail-closed `binding-mismatch` detection).
 - **Bounded Claude Desktop Self-Update Window**: Opt-in 15-minute monotonic-clock window allowing only directly verified Anthropic Claude Desktop (`Team Q6L2SF6YDW`) over TCP to Surge's verified secondary loopback HTTP listener or official download hosts (`downloads.claude.ai:443` / `releases.claude.com:443`), with immediate revocation on expiry/drift/sleep/disconnect, `ShipIt` protection, uncached disk `Info.plist` upgrade detection, and one-click protected relaunch.
+- **Zero-Server Sparkle 2 + Ed25519 Auto-Updates**: Embedded SHA-256-pinned Sparkle 2.7.0 with 6-hour automatic checks, manual-install-only policy (`SUAutomaticallyUpdate = false`, `SUAllowsAutomaticUpdates = false`), fail-closed System Extension relaunch hook (`model.lock()` before Sparkle quits Guard), in-app Settings & App Menu controls, and compartmentalized `Release Guard` CI Ed25519 signing, CryptoKit verification, and GitHub Releases `appcast.xml` publishing.
 - Detailed `SurgeContract.diagnose` failure reporting distinguishing safe profile digest drift from unsafe Surge contract violations.
 - Bilingual GitHub Pages project website (`docs/index.html`) featuring Guard's Charcoal Dark & Warm-Paper Light editorial theme, an interactive 6-state protection simulator, localized screenshot gallery, copyable Homebrew install snippets, and an interactive Update Cadence chart.
 - Keep a Changelog root `CHANGELOG.md` and zero-dependency `scripts/update-changelog-chart.mjs` generator producing `assets/changelog-activity.svg` and `docs/changelog-activity.json` directly from `git log` and `CHANGELOG.md`.
 
 ### Changed
 - Upgraded `README.md` and `README.zh-CN.md` to the unified open-source visual standard with top-level Website & Changelog links, native Mermaid `flowchart LR` architecture diagram, collapsible reference matrices, and embedded Update Cadence chart.
-- Expanded hostless XCTest coverage to 22/22 tests, offline self-tests to 934 checks, and Xcode Canvas `#Preview` coverage to 20 scenarios.
+- Expanded hostless XCTest coverage to 25/25 tests, offline self-tests to 950 checks, and Xcode Canvas `#Preview` coverage to 21 scenarios.
 
 ## [0.5.0] - 2026-12-08
 
