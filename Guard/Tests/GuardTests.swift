@@ -232,6 +232,23 @@ func runGuardTests(onFailure: ((String) -> Void)? = nil) {
     var sequence = PolicySequenceGate()
     check(sequence.accept(1) && !sequence.accept(1) && !sequence.accept(nil) && sequence.accept(3) && !sequence.accept(2), "policy sequence gate strictly monotonic")
 
+    let extraProxyProfile = profile.replacingOccurrences(of: "[Proxy Group]", with: "Other = https, 198.51.100.2, 443, username=u, password=p\n[Proxy Group]")
+    let extraDigest = SurgeContract.reviewDigest(extraProxyProfile)
+    check(SurgeContract.diagnose(profile: extraProxyProfile, requirements: scoped) == .profileDigestChanged(actualDigest: extraDigest), "valid Surge edit outside rules reports digest change")
+    check(!SurgeContract.diagnose(profile: profile + "\n[Module]\nM = true", requirements: scoped).isStructurallyValid, "unsupported module section rejected for hot reload")
+    check(SurgeContract.secondaryLoopbackHTTPListener(profile: profile, dedicated: endpoint) == ProxyEndpoint.parse(address: "127.0.0.1", port: "6152"), "secondary Surge loopback HTTP listener detected")
+
+    let desktopSource = FilterSourceIdentity(uid: 501, bundleID: "com.anthropic.claudefordesktop", official: true, infrastructure: false, verifiedAnthropicDesktop: true)
+    let spoofedChild = FilterSourceIdentity(uid: 501, bundleID: "com.anthropic.claudefordesktop", official: true, infrastructure: false, verifiedAnthropicDesktop: false)
+    let cliSource = FilterSourceIdentity(uid: 501, bundleID: "com.anthropic.claude-code", official: true, infrastructure: false)
+    let sharedProxy = ProxyEndpoint.parse(address: "127.0.0.1", port: "6152")!
+    check(DesktopSelfUpdatePolicy.allowFlow(mainBlocking: false, windowUntil: 200, now: 100, source: desktopSource, tcp: true, remoteAddress: "127.0.0.1", remotePort: "6152", remoteHostname: nil, verifiedSystemProxy: sharedProxy), "desktop update window allows verified Surge system proxy")
+    check(DesktopSelfUpdatePolicy.allowFlow(mainBlocking: false, windowUntil: 200, now: 100, source: desktopSource, tcp: true, remoteAddress: "104.18.1.1", remotePort: "443", remoteHostname: "downloads.claude.ai", verifiedSystemProxy: nil), "desktop update window allows official download host")
+    check(!DesktopSelfUpdatePolicy.allowFlow(mainBlocking: false, windowUntil: 200, now: 100, source: spoofedChild, tcp: true, remoteAddress: "127.0.0.1", remotePort: "6152", remoteHostname: nil, verifiedSystemProxy: sharedProxy), "non-Anthropic descendant cannot spoof desktop update window")
+    check(!DesktopSelfUpdatePolicy.allowFlow(mainBlocking: true, windowUntil: 200, now: 100, source: desktopSource, tcp: true, remoteAddress: "127.0.0.1", remotePort: "6152", remoteHostname: nil, verifiedSystemProxy: sharedProxy), "main block always overrides desktop update window")
+    check(!DesktopSelfUpdatePolicy.allowFlow(mainBlocking: false, windowUntil: 200, now: 100, source: cliSource, tcp: true, remoteAddress: "127.0.0.1", remotePort: "6152", remoteHostname: nil, verifiedSystemProxy: sharedProxy), "CLI never inherits desktop update window")
+    check(!DesktopSelfUpdatePolicy.allowFlow(mainBlocking: false, windowUntil: 200, now: 100, source: desktopSource, tcp: true, remoteAddress: "104.18.1.1", remotePort: "443", remoteHostname: "claude.ai", verifiedSystemProxy: nil), "claude.ai never allowed directly during desktop update window")
+
     count += runGuardUITests(check)
 
     #if !CCW_PREVIEW

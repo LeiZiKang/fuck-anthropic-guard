@@ -133,6 +133,10 @@ final class LiveModel: WatcherModel {
         runtimePresentation.lastInterruptionReason = history.entries.last?.reason ?? ""
         runtimePresentation.recentlyRecovered = history.recentlyRecovered(safe: safe, clock: LeaseClock.now)
         runtimePresentation.capacityDetail = controller.capacityDetail
+        runtimePresentation.hotReloadAvailable = controller.hotReloadAvailable
+        runtimePresentation.desktopUpdateActive = controller.desktopUpdateActive
+        runtimePresentation.desktopUpdateRemainingSeconds = controller.desktopUpdateRemainingSeconds
+        runtimePresentation.desktopVersionUpdated = controller.desktopVersionUpdated
         let initialCheck = !everVerified && monitoringBegan.map { LeaseClock.now - $0 < 8 } == true
         if !initialCheck && alertGate.update(monitoring: monitoring, safe: safe, urgent: !controller.active) {
             notifier.warn(enforcementConfirmed: controller.active && controller.blocking, reason: controller.protectionExplanation)
@@ -238,6 +242,44 @@ final class LiveModel: WatcherModel {
         }
     }
 
+    func prepareHotReload(completion: @escaping (Result<HotReloadProposal, LocalizedMessage>) -> Void) {
+        controller.prepareHotReloadProposal(completion: completion)
+    }
+
+    func cancelHotReloadReview() {
+        controller.cancelHotReloadReview()
+    }
+
+    func commitHotReload(_ proposal: HotReloadProposal, completion: @escaping (Result<Void, LocalizedMessage>) -> Void) {
+        controller.commitHotReload(proposal) { [weak self] result in
+            if case .success = result { self?.recheck() }
+            completion(result)
+        }
+    }
+
+    func startDesktopUpdateWindow() -> Bool {
+        GuardControlQueue.sync {
+            let started = controller.startDesktopUpdateWindow()
+            if started { controller.send(report: report); renderState() }
+            return started
+        }
+    }
+
+    func stopDesktopUpdateWindow() {
+        GuardControlQueue.queue.async { [weak self] in
+            guard let self else { return }
+            self.controller.stopDesktopUpdateWindow()
+            self.controller.send(report: self.report)
+            self.renderState()
+        }
+    }
+
+    func clearDesktopVersionUpdated() {
+        GuardControlQueue.queue.async { [weak self] in
+            self?.controller.clearDesktopVersionUpdatedFlag()
+        }
+    }
+
     func enable() {
         if !GuardControlQueue.isCurrent { GuardControlQueue.queue.async { [weak self] in self?.enable() }; return }
         guard config.localAuditConfigured else { stateMessage = GuardString.configureFirst.message; notifyUI(); return }
@@ -249,6 +291,7 @@ final class LiveModel: WatcherModel {
         if !GuardControlQueue.isCurrent { GuardControlQueue.sync { self.lock() }; return }
         generation += 1; monitoring = false; report = nil; probeQueue.async { self.probe.reset() }
         UserDefaults.standard.set(false, forKey: "SurgeGuardProbeConsentV1")
+        controller.stopDesktopUpdateWindow()
         controller.send(report: nil, blockReason: "manual-block"); renderState()
     }
 

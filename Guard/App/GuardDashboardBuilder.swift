@@ -81,16 +81,27 @@ extension AppDelegate {
 
         launchButton = button(ProtectedDesktopLaunch.title, #selector(startProtectedClaude), symbol: "play.fill")
         launchButton.toolTip = ProtectedDesktopLaunch.help
+        hotReloadButton = button(L10n.text("审阅并热更新…", "Review & Hot Reload…"), #selector(reviewHotReload), symbol: "arrow.triangle.2.circlepath")
+        hotReloadButton.isHidden = true
         primaryButton = button("", #selector(enable))
-        let heroActions = stack([launchButton, primaryButton], axis: .horizontal, spacing: 8)
+        let heroActions = stack([hotReloadButton, launchButton, primaryButton], axis: .horizontal, spacing: 8)
         let topRow = stack([emblemBox, stateBlock, NSView(), heroActions], axis: .horizontal, spacing: 14)
 
         routeStrip = GuardRouteStripView()
+        updateBannerCard = GuardCard(); updateBannerCard.useRecessedFill = true; updateBannerCard.cornerRadiusValue = 9
+        updateBannerLabel = text("", size: 11.5, weight: .medium)
+        updateBannerLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        updateBannerActionButton = button("", #selector(toggleDesktopUpdateWindow))
+        updateBannerActionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let updateRow = stack([updateBannerLabel, updateBannerActionButton], axis: .horizontal, spacing: 12)
+        fill(updateRow, in: updateBannerCard, padding: 10)
+        updateBannerCard.isHidden = true
         launchFeedback = text("", size: 11, secondary: true)
         launchFeedback.isHidden = true
-        let heroBody = stack([topRow, routeStrip, launchFeedback], spacing: 13)
+        let heroBody = stack([topRow, routeStrip, updateBannerCard, launchFeedback], spacing: 12)
         topRow.widthAnchor.constraint(equalTo: heroBody.widthAnchor).isActive = true
         routeStrip.widthAnchor.constraint(equalTo: heroBody.widthAnchor).isActive = true
+        updateBannerCard.widthAnchor.constraint(equalTo: heroBody.widthAnchor).isActive = true
         launchFeedback.widthAnchor.constraint(equalTo: heroBody.widthAnchor).isActive = true
         fill(heroBody, in: heroCard, padding: 18); add(heroCard)
 
@@ -120,6 +131,7 @@ extension AppDelegate {
         let settings = GuardSettingsDiagnosticsView(
             target: self, onConfigure: #selector(openEndpointSettings), onRecheck: #selector(recheck),
             onEnable: #selector(enable), onDisable: #selector(disable),
+            onHotReload: #selector(reviewHotReload), onToggleDesktopUpdate: #selector(toggleDesktopUpdateWindow),
             onLoginToggle: #selector(changeLoginItem(_:)), onOpenLoginSettings: #selector(openLoginSettings),
             isPreview: model.isPreview
         )

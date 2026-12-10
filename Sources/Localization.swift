@@ -33,7 +33,7 @@ enum L10n {
 }
 
 /// Store both variants so an existing warning changes language immediately.
-struct LocalizedMessage {
+struct LocalizedMessage: Error {
     let chinese: String
     let english: String
     init(_ chinese: String, _ english: String) { self.chinese = chinese; self.english = english }

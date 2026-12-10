@@ -289,6 +289,69 @@ extension AppDelegate {
         }
     }
 
+    @objc func reviewHotReload() {
+        model.prepareHotReload { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure(let error):
+                self.message(error.value)
+            case .success(let proposal):
+                guard HotReloadReviewSheet(proposal: proposal).run() else {
+                    self.model.cancelHotReloadReview(); return
+                }
+                self.model.commitHotReload(proposal) { [weak self] commitResult in
+                    guard let self else { return }
+                    switch commitResult {
+                    case .success:
+                        self.setLaunchFeedback(L10n.text("配置绑定已热更新；正在重新验证 Surge 路径。", "Binding hot-reloaded; re-verifying Surge route."), busy: false)
+                    case .failure(let error):
+                        self.message(error.value)
+                    }
+                }
+            }
+        }
+    }
+
+    @objc func toggleDesktopUpdateWindow() {
+        if model.presentation.desktopUpdateActive {
+            model.stopDesktopUpdateWindow()
+            setLaunchFeedback(L10n.text("已关闭 Claude Desktop 自更新窗口。", "Claude Desktop self-update window closed."), busy: false)
+            return
+        }
+        guard model.presentation.canStartDesktopUpdate else {
+            message(L10n.text("仅在保护已就绪时才能开启 Claude Desktop 自更新窗口。", "Claude Desktop self-update window can only open while protection is verified."))
+            return
+        }
+        let ok = confirm(
+            L10n.text("开启 15 分钟 Claude Desktop 自更新窗口？", "Open 15-minute Claude Desktop self-update window?"),
+            L10n.text("仅在主路径保护持续有效期间，允许官方 Claude Desktop（不含 Claude Code CLI）通过已验证 Surge 系统代理或官方下载域（downloads.claude.ai / releases.claude.com:443）拉取更新。窗口到期、手动关闭、系统休眠或 Surge 漂移时会立即撤销。",
+                      "While main protection remains verified, allows only official Claude Desktop (never Claude Code CLI) to fetch updates via the verified Surge system proxy or official download hosts (downloads.claude.ai / releases.claude.com:443). Revokes immediately on expiry, close, sleep, or drift.")
+        )
+        guard ok else { return }
+        if model.startDesktopUpdateWindow() {
+            setLaunchFeedback(L10n.text("已开启 15 分钟 Claude Desktop 自更新窗口。", "Opened 15-minute Claude Desktop self-update window."), busy: false)
+        }
+    }
+
+    @objc func relaunchProtectedClaudeAfterUpdate() {
+        model.clearDesktopVersionUpdated()
+        #if !CCW_PREVIEW
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: ProtectedDesktopLaunch.bundleID)
+        if !running.isEmpty {
+            let ok = confirm(
+                L10n.text("以受保护模式重启 Claude Desktop？", "Relaunch Claude Desktop in protected mode?"),
+                L10n.text("将正常退出当前由更新器启动的 Claude Desktop，并在核验签名后通过专用 Surge 代理重新打开。",
+                          "Gracefully quits the current Claude Desktop instance and reopens it through the dedicated Surge proxy after signature verification.")
+            )
+            guard ok else { return }
+            for app in running { _ = app.terminate() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.startProtectedClaude() }
+            return
+        }
+        #endif
+        startProtectedClaude()
+    }
+
     @objc func manual() {
         let preferred = L10n.language == .english ? "UserGuide" : "UserGuide.zh-CN"
         let fallback = L10n.language == .english ? "UserGuide.en" : "UserGuide"

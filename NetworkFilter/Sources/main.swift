@@ -9,49 +9,52 @@ import OSLog
 /// No packet payloads are parsed, retained, logged, or sent to the host.
 @objc(CCWFilterDataProvider)
 final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
-    private let policyQueue = DispatchQueue(label: "CCW.Filter.Policy")
+    let policyQueue = DispatchQueue(label: "CCW.Filter.Policy")
     private let queueKey = DispatchSpecificKey<Bool>()
-    private var policy = FilterDecisionState()
+    var policy = FilterDecisionState()
     private var ownerUID: uid_t?
     private var flows = FilterFlowRegistry<NEFilterSocketFlow>()
-    private var sourceCache = ProtectedIdentityCache<FilterSourceIdentity>()
-    private let identityCleanupQueue = DispatchQueue(label: "CCW.IdentityCleanup", qos: .utility)
+    private var updateFlows = FilterFlowRegistry<NEFilterSocketFlow>()
+    var sourceCache = ProtectedIdentityCache<FilterSourceIdentity>()
+    let identityCleanupQueue = DispatchQueue(label: "CCW.IdentityCleanup", qos: .utility)
     private var identityCleanupTimer: DispatchSourceTimer?
-    private var unknownLiveness = 0
-    private var pendingIdentities = PendingFlowChecks()
+    var unknownLiveness = 0
+    var pendingIdentities = PendingFlowChecks()
     private let identityWorkers: OperationQueue = {
         let q = OperationQueue(); q.name = "CCW.Identity"; q.qualityOfService = .userInitiated; q.maxConcurrentOperationCount = 4; return q
     }()
     private let controlIdentityQueue = DispatchQueue(label: "CCW.ControlIdentity", qos: .userInitiated)
-    private let sourceIdentifier = FilterSourceIdentifier()
-    private var denied = 0
-    private var proxyEndpoint: ProxyEndpoint?
-    private var expectedProfileDigest = ""
-    private var scopeDigest = ""
-    private var journal = GuardConnectionJournal()
-    private var lastBlockCause = "startup"
-    private var routeAllowed = 0
-    private var routeDenied = 0
-    private var unknownOwnerFlows = 0
+    let sourceIdentifier = FilterSourceIdentifier()
+    var denied = 0
+    var proxyEndpoint: ProxyEndpoint?
+    var expectedProfileDigest = ""
+    var scopeDigest = ""
+    var desktopUpdateUntil: TimeInterval?
+    var desktopUpdateProxy: ProxyEndpoint?
+    var journal = GuardConnectionJournal()
+    var lastBlockCause = "startup"
+    var routeAllowed = 0
+    var routeDenied = 0
+    var unknownOwnerFlows = 0
     private var listener: NSXPCListener?
     private var expiryTimer: DispatchSourceTimer?
-    private var enforcing = false
-    private var lifecycleGeneration = 0
-    private var leaseEpoch = ProviderLeaseEpoch()
+    var enforcing = false
+    var lifecycleGeneration = 0
+    var leaseEpoch = ProviderLeaseEpoch()
     private var controlConnection: NSXPCConnection?
     private var pathMonitor: NWPathMonitor?
     private var networkStore: SCDynamicStore?
     private let transportLog = Logger(subsystem: "com.leizikang.claude-connection-watcher.filter", category: "TransportLifecycle")
     private var dataDropLogCount = 0
     private var surgeOwner: ProcessIdentity?
-    private var sequenceGate = PolicySequenceGate()
+    var sequenceGate = PolicySequenceGate()
 
     override init() {
         super.init()
         policyQueue.setSpecific(key: queueKey, value: true)
     }
 
-    private func withState<T>(_ body: () -> T) -> T {
+    func withState<T>(_ body: () -> T) -> T {
         if DispatchQueue.getSpecific(key: queueKey) == true { return body() }
         return policyQueue.sync(execute: body)
     }
@@ -124,23 +127,11 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
         expiryTimer?.cancel(); expiryTimer = nil
         listener?.invalidate(); listener = nil
         withState {
-            lifecycleGeneration += 1; enforcing = false; _ = flows.withdraw()
+            lifecycleGeneration += 1; enforcing = false; _ = flows.withdraw(); _ = updateFlows.withdraw()
+            desktopUpdateUntil = nil; desktopUpdateProxy = nil
             pendingIdentities.reset(); sourceCache.removeAll(); policy = FilterDecisionState(); ownerUID = nil
         }
         completionHandler()
-    }
-
-    private func record(_ socket: NEFilterSocketFlow, source: FilterSourceIdentity? = nil, allowed: Bool, reason: String) {
-        let token = socket.sourceProcessAuditToken ?? socket.sourceAppAuditToken
-        let pid = token.map { data in data.withUnsafeBytes { ccw_audit_pid($0.baseAddress, $0.count) } } ?? 0
-        let remote = socket.remoteEndpoint as? NWHostEndpoint
-        let host = remote?.hostname ?? "unknown"
-        let destination = (host.contains(":") ? "[\(host)]" : host) + ":" + (remote?.port ?? "?")
-        let cached = token.flatMap { sourceCache[$0] }
-        journal.append(pid: pid, client: source?.bundleID ?? cached?.bundleID ?? "Protected client",
-            destination: destination, transport: socket.socketProtocol == IPPROTO_TCP ? "TCP" : socket.socketProtocol == IPPROTO_UDP ? "UDP" : "Other",
-            allowed: allowed, reason: reason,
-            cause: ["permission-unavailable", "permission-withdrawn"].contains(reason) ? GuardConnectionJournal.blockCause(shouldBlock: policy.shouldBlock, validUntil: policy.validUntil, now: LeaseClock.now, last: lastBlockCause) : nil)
     }
 
     override func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
@@ -193,34 +184,6 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
         return .pause()
     }
 
-    private func resolveIdentity(_ token: Data?, context: (FlowAttributionContext, FilterSourceIdentity?)) -> (FilterSourceIdentity?, Bool) {
-        do {
-            let source = try sourceIdentifier.identify(token, ownerUID: context.0.owner, approved: context.0.approved, cached: context.1)
-            if source?.requiresProtectedRoute == true && context.1 == nil && withState({ sourceCache.isFull }) {
-                identityCleanupQueue.sync { reclaimRetiredIdentities() }
-            }
-            return (source, false)
-        } catch { return (nil, true) }
-    }
-
-    private static func liveness(_ token: Data) -> Int32 {
-        token.withUnsafeBytes { ccw_audit_liveness($0.baseAddress, $0.count) }
-    }
-
-    private func reclaimRetiredIdentities() {
-        let snapshot = withState { (lifecycleGeneration, sourceCache.keys) }
-        guard !snapshot.1.isEmpty else { return }
-        var retired: [Data] = []; var unknown = 0
-        for token in snapshot.1 {
-            let live = Self.liveness(token)
-            if live == 0 { retired.append(token) } else if live == -1 { unknown += 1 }
-        }
-        withState {
-            guard enforcing, lifecycleGeneration == snapshot.0 else { return }
-            sourceCache.removeConfirmedRetired(retired); unknownLiveness = unknown
-        }
-    }
-
     private func decideNewFlow(_ socket: NEFilterSocketFlow, token: Data?, context: FlowAttributionContext, source: FilterSourceIdentity?, identityFailed: Bool) -> NEFilterNewFlowVerdict {
         withState { () -> NEFilterNewFlowVerdict in
             guard context.matches(owner: ownerUID, approved: policy.protectedBundleIDs,
@@ -237,8 +200,24 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
             if source == nil || source?.bundleID.isEmpty == true { unknownOwnerFlows += 1 }
             if source?.infrastructure != true || source?.requiresProtectedRoute == true {
                 let remote = socket.remoteEndpoint as? NWHostEndpoint
-                guard proxyEndpoint?.matches(address: remote?.hostname, port: remote?.port,
-                                             tcp: socket.socketProtocol == IPPROTO_TCP) == true else {
+                let isTCP = socket.socketProtocol == IPPROTO_TCP
+                let now = LeaseClock.now
+                let blockingNow = policy.blocking(at: now) || surgeOwner.map({ KernelIdentity.capture($0.pid) != $0 }) != false
+                if proxyEndpoint?.matches(address: remote?.hostname, port: remote?.port, tcp: isTCP) != true {
+                    if DesktopSelfUpdatePolicy.allowFlow(
+                        mainBlocking: blockingNow, windowUntil: desktopUpdateUntil, now: now,
+                        source: source, tcp: isTCP, remoteAddress: remote?.hostname, remotePort: remote?.port,
+                        remoteHostname: socket.remoteHostname, verifiedSystemProxy: desktopUpdateProxy
+                    ) {
+                        guard updateFlows.insert(socket, id: socket.identifier) else {
+                            denied += 1; record(socket, source: source, allowed: false, reason: "flow-capacity"); return .drop()
+                        }
+                        routeAllowed += 1
+                        record(socket, source: source, allowed: true, reason: "desktop-update-window")
+                        let verdict = NEFilterNewFlowVerdict.filterDataVerdict(withFilterInbound: true, peekInboundBytes: 1, filterOutbound: true, peekOutboundBytes: 1)
+                        verdict.shouldReport = true
+                        return verdict
+                    }
                     routeDenied += 1; denied += 1; record(socket, source: source, allowed: false, reason: "wrong-endpoint"); return .drop()
                 }
                 routeAllowed += 1
@@ -268,11 +247,16 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
     override func handleOutboundData(from flow: NEFilterFlow, readBytesStartOffset offset: Int, readBytes: Data) -> NEFilterDataVerdict {
         withState {
             enforceClientTransportExpiry()
-            guard flows.entries[flow.identifier] != nil else { return .drop() }
-            if policy.blocking(at: LeaseClock.now) {
-                logDataDrop(reason: "client-data-policy")
-                if let socket = flow as? NEFilterSocketFlow { record(socket, allowed: false, reason: "permission-withdrawn") }
-                denied += 1; flows.closed(flow.identifier); return .drop()
+            let now = LeaseClock.now
+            let isUpdateFlow = updateFlows.entries[flow.identifier] != nil
+            guard flows.entries[flow.identifier] != nil || isUpdateFlow else { return .drop() }
+            if policy.blocking(at: now) || (isUpdateFlow && !DesktopSelfUpdatePolicy.isWindowActive(until: desktopUpdateUntil, at: now)) {
+                logDataDrop(reason: isUpdateFlow ? "desktop-update-ended" : "client-data-policy")
+                if let socket = flow as? NEFilterSocketFlow {
+                    if isUpdateFlow && !policy.blocking(at: now) { lastBlockCause = "desktop-update-ended" }
+                    record(socket, allowed: false, reason: "permission-withdrawn")
+                }
+                denied += 1; flows.closed(flow.identifier); updateFlows.closed(flow.identifier); return .drop()
             }
             return NEFilterDataVerdict(passBytes: 4096, peekBytes: 1)
         }
@@ -281,10 +265,14 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
     override func handleOutboundDataComplete(for flow: NEFilterFlow) -> NEFilterDataVerdict {
         withState {
             enforceClientTransportExpiry()
-            if policy.blocking(at: LeaseClock.now) {
-                logDataDrop(reason: "client-complete-policy")
-                if flows.entries[flow.identifier] != nil, let socket = flow as? NEFilterSocketFlow { record(socket, allowed: false, reason: "permission-withdrawn") }
-                flows.closed(flow.identifier); denied += 1; return .drop()
+            let now = LeaseClock.now
+            let isUpdateFlow = updateFlows.entries[flow.identifier] != nil
+            if policy.blocking(at: now) || (isUpdateFlow && !DesktopSelfUpdatePolicy.isWindowActive(until: desktopUpdateUntil, at: now)) {
+                logDataDrop(reason: isUpdateFlow ? "desktop-update-ended" : "client-complete-policy")
+                if (flows.entries[flow.identifier] != nil || isUpdateFlow), let socket = flow as? NEFilterSocketFlow {
+                    record(socket, allowed: false, reason: "permission-withdrawn")
+                }
+                flows.closed(flow.identifier); updateFlows.closed(flow.identifier); denied += 1; return .drop()
             }
             return .allow()
         }
@@ -292,7 +280,7 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
 
     override func handle(_ report: NEFilterReport) {
         guard report.event == .flowClosed, let flow = report.flow else { return }
-        withState { pendingIdentities.cancel(flow.identifier); flows.closed(flow.identifier) }
+        withState { pendingIdentities.cancel(flow.identifier); flows.closed(flow.identifier); updateFlows.closed(flow.identifier) }
     }
 
     private func enforceClientTransportExpiry() {
@@ -301,15 +289,23 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
 
     private func dropTrackedFlowsIfNeeded() {
         enforceClientTransportExpiry()
-        guard policy.blocking(at: LeaseClock.now) else { return }
+        let now = LeaseClock.now
+        let mainBlocking = policy.blocking(at: now)
+        if mainBlocking || !DesktopSelfUpdatePolicy.isWindowActive(until: desktopUpdateUntil, at: now) {
+            let updateTargets = updateFlows.withdraw()
+            if !mainBlocking && !updateTargets.isEmpty { lastBlockCause = "desktop-update-ended" }
+            desktopUpdateUntil = nil; desktopUpdateProxy = nil
+            for flow in updateTargets { record(flow, allowed: false, reason: "permission-withdrawn"); update(flow, using: .drop(), for: .any); denied += 1 }
+        }
+        guard mainBlocking else { return }
         let targets = flows.withdraw()
         for flow in targets { record(flow, allowed: false, reason: "permission-withdrawn"); update(flow, using: .drop(), for: .any); denied += 1 }
     }
 
-    private func revoke(_ reason: String) {
+    func revoke(_ reason: String) {
         lastBlockCause = GuardConnectionJournal.causes.contains(reason) ? reason : "host-blocked"
-        surgeOwner = nil
-        let knownReasons = ["network-change", "configuration-change", "sleep", "wake", "scope-capacity", "identity-cache-capacity", "identity-check-capacity", "identity-check-duplicate", "coverage-unknown", "identity-unknown", "relay-control-expired", "control-connected", "control-lost", "user-stopped-relay", "relay-identity-lost"]
+        surgeOwner = nil; desktopUpdateUntil = nil; desktopUpdateProxy = nil
+        let knownReasons = ["network-change", "configuration-change", "sleep", "wake", "scope-capacity", "identity-cache-capacity", "identity-check-capacity", "identity-check-duplicate", "coverage-unknown", "identity-unknown", "relay-control-expired", "control-connected", "control-lost", "user-stopped-relay", "relay-identity-lost", "binding-reloaded"]
         transportLog.notice("revoke reason=\(knownReasons.contains(reason) ? reason : "other", privacy: .public)")
         leaseEpoch.invalidate(reason)
         policy.accept(FilterPolicyUpdate(block: true), at: LeaseClock.now)
@@ -344,6 +340,7 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
             guard self.enforcing, self.leaseEpoch.session == session, self.sequenceGate.accept(update.sequence) else { reply(false); return }
             if update.block {
                 self.lastBlockCause = update.blockReason.flatMap { GuardConnectionJournal.causes.contains($0) ? $0 : nil } ?? "host-blocked"
+                self.desktopUpdateUntil = nil; self.desktopUpdateProxy = nil
                 self.policy.accept(update, at: LeaseClock.now)
                 self.enforceClientTransportExpiry()
             } else {
@@ -354,45 +351,27 @@ final class CCWFilterDataProvider: NEFilterDataProvider, NSXPCListenerDelegate {
                                                    scope: self.scopeDigest, profileDigest: self.expectedProfileDigest, now: Date(), uptime: LeaseClock.now),
                       let evidenceExpiry = update.policyEvidence?.expiresClock else {
                     self.lastBlockCause = "policy-rejected"
+                    self.desktopUpdateUntil = nil; self.desktopUpdateProxy = nil
                     self.policy.accept(FilterPolicyUpdate(block: true), at: LeaseClock.now)
                     self.dropTrackedFlowsIfNeeded(); reply(false); return
                 }
-                self.surgeOwner = update.policyEvidence?.surgeOwner
+                self.surgeOwner = listener
+                let now = LeaseClock.now
+                let clampedUpdateUntil = DesktopSelfUpdatePolicy.clampedDeadline(requested: update.desktopUpdateUntil, now: now)
+                self.desktopUpdateUntil = clampedUpdateUntil
+                self.desktopUpdateProxy = clampedUpdateUntil == nil ? nil : self.verifiedDesktopUpdateProxy(from: update, listener: listener)
                 var bounded = update
                 bounded.validUntil = min(update.validUntil ?? 0, evidenceExpiry) - 1
                 if let expiry = bounded.validUntil {
-                    self.expiryTimer?.schedule(deadline: .now() + max(0, expiry - LeaseClock.now), repeating: .seconds(1), leeway: .milliseconds(10))
+                    let nextWake = clampedUpdateUntil.map { min(expiry, $0) } ?? expiry
+                    self.expiryTimer?.schedule(deadline: .now() + max(0, nextWake - now), repeating: .seconds(1), leeway: .milliseconds(10))
                 }
-                self.policy.accept(bounded, at: LeaseClock.now)
+                self.policy.accept(bounded, at: now)
             }
             self.dropTrackedFlowsIfNeeded(); reply(true)
         }
     }
-
-    func status(session: UUID, reply: @escaping (Data) -> Void) {
-        policyQueue.async {
-            guard self.leaseEpoch.session == session else { reply(Data()); return }
-            let status = FilterStatus(enforcing: self.enforcing, blocking: self.policy.blocking(at: LeaseClock.now),
-                blockedFlows: self.denied, protocolVersion: 2, proxyEndpoint: self.proxyEndpoint,
-                routeAllowed: self.routeAllowed, routeDenied: self.routeDenied, unknownOwnerFlows: self.unknownOwnerFlows,
-                networkGeneration: self.leaseEpoch.generation, invalidationReason: self.leaseEpoch.reason,
-                policyChallenge: self.leaseEpoch.challenge, scopeDigest: self.scopeDigest,
-                bootID: self.leaseEpoch.bootID, controlSessionID: self.leaseEpoch.session?.uuidString, connectionEvents: self.journal.events,
-                connectionAllowed: self.journal.allowed, connectionDenied: self.journal.denied,
-                identityCacheCount: self.sourceCache.count, identityCacheLimit: self.sourceCache.limit,
-                identityCacheReclaimed: self.sourceCache.reclaimed, identityCacheOverflows: self.sourceCache.overflows,
-                identityCacheUnknown: self.unknownLiveness, pendingIdentityChecks: self.pendingIdentities.count)
-            reply((try? JSONEncoder().encode(status)) ?? Data())
-        }
-    }
 }
 
-private final class ProviderControlSession: NSObject, FilterControlProtocol {
-    weak var provider: CCWFilterDataProvider?
-    let id: UUID
-    init(provider: CCWFilterDataProvider, id: UUID) { self.provider = provider; self.id = id }
-    func updatePolicy(_ data: Data, reply: @escaping (Bool) -> Void) { guard let provider else { reply(false); return }; provider.updatePolicy(data, session: id, reply: reply) }
-    func status(reply: @escaping (Data) -> Void) { guard let provider else { reply(Data()); return }; provider.status(session: id, reply: reply) }
-}
 NEProvider.startSystemExtensionMode()
 dispatchMain()

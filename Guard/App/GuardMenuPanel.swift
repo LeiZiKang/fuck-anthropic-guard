@@ -194,7 +194,14 @@ final class GuardMenuPanel: NSView {
             checkedLabel.textColor = GuardTheme.muted
         }
 
-        scopeLabel.stringValue = Self.title(for: snapshot.state) + " · " + L10n.text("仅覆盖已识别客户端", "Recognized clients only")
+        if snapshot.desktopUpdateActive {
+            let countdown = GuardUISnapshot.formattedCountdown(snapshot.desktopUpdateRemainingSeconds)
+            scopeLabel.stringValue = L10n.text("Claude 自更新窗口 · 剩余 \(countdown)", "Claude update window · \(countdown) left")
+        } else if snapshot.hotReloadAvailable {
+            scopeLabel.stringValue = L10n.text("配置摘要已变更 · 打开主窗口热更新", "Profile digest changed · Open to hot reload")
+        } else {
+            scopeLabel.stringValue = Self.title(for: snapshot.state) + " · " + L10n.text("仅覆盖已识别客户端", "Recognized clients only")
+        }
         historyLabel.stringValue = L10n.text("最近10分钟检查中断：", "Interruptions (10 min): ") + String(snapshot.recentInterruptions)
         if let last = snapshot.lastInterruptionAt {
             let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
