@@ -27,8 +27,8 @@ verify_sha256() {
 tmp=""
 dest_tmp=""
 cleanup() {
-  [[ -n "$tmp" ]] && rm -f "$tmp"
-  [[ -n "$dest_tmp" ]] && rm -rf "$dest_tmp"
+  if [[ -n "$tmp" ]]; then rm -f "$tmp"; fi
+  if [[ -n "$dest_tmp" ]]; then rm -rf "$dest_tmp"; fi
 }
 trap cleanup EXIT
 
