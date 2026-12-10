@@ -133,6 +133,7 @@ extension AppDelegate {
             onEnable: #selector(enable), onDisable: #selector(disable),
             onHotReload: #selector(reviewHotReload), onToggleDesktopUpdate: #selector(toggleDesktopUpdateWindow),
             onLoginToggle: #selector(changeLoginItem(_:)), onOpenLoginSettings: #selector(openLoginSettings),
+            onCheckUpdates: #selector(checkForUpdates), onToggleAutoUpdates: #selector(toggleAutomaticUpdateChecks(_:)),
             isPreview: model.isPreview
         )
         settingsView = settings
@@ -243,6 +244,9 @@ extension AppDelegate {
     func buildMenus() {
         let menu = NSMenu(); let appItem = NSMenuItem(); menu.addItem(appItem); let items = NSMenu(); appItem.submenu = items
         let open = items.addItem(withTitle: GuardString.open.text, action: #selector(show), keyEquivalent: "1"); open.target = self
+        let checkUpdates = items.addItem(withTitle: L10n.text("检查更新…", "Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: ""); checkUpdates.target = self
+        checkUpdatesMenuItem = checkUpdates
+        checkUpdates.isEnabled = updater.snapshot.canCheckForUpdates
         items.addItem(.separator())
         items.addItem(withTitle: GuardString.quitMenu.text, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let editItem = NSMenuItem(); menu.addItem(editItem); let edit = NSMenu(title: GuardString.edit.text); editItem.submenu = edit

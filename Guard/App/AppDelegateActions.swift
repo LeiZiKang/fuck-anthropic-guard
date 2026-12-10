@@ -382,7 +382,7 @@ extension AppDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if model.isPreview { return .terminateNow }
+        if let directReply = GuardUpdatePolicy.terminationReply(isPreview: model.isPreview, installingSparkleUpdate: installingSparkleUpdate) { return directReply }
         let a = NSAlert(); a.messageText = GuardString.quitApp.text; a.informativeText = GuardString.quitAppHelp.text
         a.addButton(withTitle: GuardString.cancel.text)
         a.addButton(withTitle: GuardString.quitKeep.text)

@@ -32,6 +32,7 @@ ui_sources=(
   "$root/Guard/App/GuardLoginItem.swift"
   "$root/Guard/App/EndpointSettingsEditor.swift"
   "$root/Guard/App/HotReloadReviewSheet.swift"
+  "$root/Guard/App/GuardUpdater.swift"
   "$root/Guard/App/WatcherModel.swift"
   "$root/Guard/App/GuardMenuPanel.swift"
   "$root/Guard/App/GuardEventDetailPopover.swift"
@@ -47,9 +48,11 @@ test_sources=(
   "$root/Guard/Tests/GuardUITests.swift"
 )
 if [[ "$mode" == preview ]]; then
-  app="$out/fuck-anthropic guard Preview.app"; binary=CCWPreview; definition=(-D CCW_PREVIEW); sources=()
+  app="$out/fuck-anthropic guard Preview.app"; binary=CCWPreview; definition=(-D CCW_PREVIEW); sparkle_flags=(); sources=()
 else
   app="$out/fuck-anthropic guard.app"; binary=ClaudeConnectionWatcher; definition=()
+  sparkle_root="$(bash "$root/scripts/fetch-sparkle.sh")"
+  sparkle_flags=(-F "$sparkle_root" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -D CCW_SPARKLE)
   sources=(
     "$root/Guard/Shared/RuntimeIdentity.swift"
     "$root/Sources/CommandRunner.swift"
@@ -86,7 +89,7 @@ for arch in $archs; do
   mkdir -p "$out/$arch"
   xcrun clang -target "$arch-apple-macosx14.0" -isysroot "$sdk" -c "$root/NetworkFilter/Sources/AuditToken.c" -o "$out/$arch/AuditToken.o"
   bridge=(); if [[ "$mode" == host ]]; then bridge=(-import-objc-header "$root/NetworkFilter/Sources/AuditToken.h" "$out/$arch/AuditToken.o" -lbsm); fi
-  nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -framework AppKit ${definition[@]+"${definition[@]}"} ${bridge[@]+"${bridge[@]}"} "${common[@]}" ${sources[@]+"${sources[@]}"} "${test_sources[@]}" "${ui_sources[@]}" -o "$out/$arch/$binary"
+  nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -framework AppKit ${definition[@]+"${definition[@]}"} ${sparkle_flags[@]+"${sparkle_flags[@]}"} ${bridge[@]+"${bridge[@]}"} "${common[@]}" ${sources[@]+"${sources[@]}"} "${test_sources[@]}" "${ui_sources[@]}" -o "$out/$arch/$binary"
   bins+=("$out/$arch/$binary")
   if [[ "$mode" == host ]]; then
     nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -module-name ClaudeConnectionFilter -framework NetworkExtension -framework Security -import-objc-header "$root/NetworkFilter/Sources/AuditToken.h" "$out/$arch/AuditToken.o" -lbsm "${common[@]}" "$root/Guard/Shared/RuntimeIdentity.swift" "$root/NetworkFilter/Sources/FilterSourceIdentifier.swift" "$root/NetworkFilter/Sources/FilterControlHandler.swift" "$root/NetworkFilter/Sources/main.swift" -o "$out/$arch/ClaudeConnectionFilter"
@@ -95,6 +98,9 @@ for arch in $archs; do
 done
 xcrun lipo -create "${bins[@]}" -output "$app/Contents/MacOS/$binary"
 if [[ "$mode" == host ]]; then
+  mkdir -p "$app/Contents/Frameworks"
+  ditto "$sparkle_root/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+  sparkle_fw="$app/Contents/Frameworks/Sparkle.framework"
   ext="$app/Contents/Library/SystemExtensions/com.leizikang.claude-connection-watcher.filter.systemextension"
   mkdir -p "$ext/Contents/MacOS" "$ext/Contents/Resources"
   for lang in en zh-Hans; do cp -R "$root/Resources/$lang.lproj" "$ext/Contents/Resources/"; done
@@ -105,9 +111,17 @@ if [[ "$mode" == host ]]; then
     "$CCW_PYTHON" "$root/scripts/check_filter_profile.py" "$CCW_HOST_PROFILE" com.leizikang.claude-connection-watcher
     "$CCW_PYTHON" "$root/scripts/check_filter_profile.py" "$CCW_FILTER_PROFILE" com.leizikang.claude-connection-watcher.filter
     cp "$CCW_HOST_PROFILE" "$app/Contents/embedded.provisionprofile"; cp "$CCW_FILTER_PROFILE" "$ext/Contents/embedded.provisionprofile"
+    for nested in "$sparkle_fw/Versions/B/XPCServices/Downloader.xpc" "$sparkle_fw/Versions/B/XPCServices/Installer.xpc" "$sparkle_fw/Versions/B/Autoupdate" "$sparkle_fw/Versions/B/Updater.app" "$sparkle_fw"; do
+      codesign --force --options runtime --timestamp --sign "$CCW_SIGN_IDENTITY" "$nested"
+    done
     codesign --force --options runtime --timestamp --entitlements "$root/NetworkFilter/Filter.entitlements" --sign "$CCW_SIGN_IDENTITY" "$ext"
     codesign --force --options runtime --timestamp --entitlements "$root/NetworkFilter/Host.entitlements" --sign "$CCW_SIGN_IDENTITY" "$app"
-  else codesign --force --sign - --timestamp=none "$ext"; codesign --force --sign - --timestamp=none "$app"; fi
+  else
+    for nested in "$sparkle_fw/Versions/B/XPCServices/Downloader.xpc" "$sparkle_fw/Versions/B/XPCServices/Installer.xpc" "$sparkle_fw/Versions/B/Autoupdate" "$sparkle_fw/Versions/B/Updater.app" "$sparkle_fw"; do
+      codesign --force --sign - --timestamp=none "$nested"
+    done
+    codesign --force --sign - --timestamp=none "$ext"; codesign --force --sign - --timestamp=none "$app"
+  fi
 else codesign --force --sign - --timestamp=none "$app"; fi
 codesign --verify --all-architectures --deep --strict "$app"
 echo "Built $mode (not installed): $app"
