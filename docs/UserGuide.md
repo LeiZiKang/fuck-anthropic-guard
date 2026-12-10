@@ -49,12 +49,14 @@ MITM, scripting, rewrites and temporary rules must remain disabled/empty. Unsupp
 3. **Verify and save** performs a read-only check via the signed Surge CLI and stores non-secret route conditions plus a profile digest (never proxy passwords).
 4. Choose **Enable protection…** and complete macOS System Extension approval. Consented account-free probes query `api.ipify.org` through Surge.
 5. Optionally enable **Open Guard at login** in **Settings & Diagnostics**: macOS Login Items launches Guard only (never Claude), keeping connections blocked until route checks pass.
+6. **Controlled hot reload**: If you later update Surge sections such as `[General]`, `[Proxy]`, `[Proxy Group]`, or `[Host]` while keeping Guard's security contract valid, Guard keeps blocking and surfaces **Review & Hot Reload…**. Review the non-secret digest and section summary, then approve to atomically sync the new binding without disabling protection.
 
-## 5. Launch clients safely
+## 5. Launch and self-update clients safely
 
 Recognized clients must connect through the dedicated loopback TCP endpoint; direct remote connections, other ports and direct UDP/QUIC are dropped. Launching Claude Desktop directly without proxy flags may use a shared port and be blocked.
 
 - **One-click protected launch**: When protection is verified and filter sync is fresh, **Start Claude protected** is enabled in both the main window and menu bar popover. It verifies the official `/Applications/Claude.app` signature and dedicated Surge listener before launching a new process with dedicated proxy environment variables and Chromium flags (never force-quitting an already running session).
+- **Bounded Claude Desktop self-update window**: Because macOS Squirrel/NSURLSession updates ignore Chromium proxy flags, open **Allow Claude Update (15m)** in **Settings & Diagnostics** while protection is verified. The time-capped window permits only directly verified Anthropic Claude Desktop TCP traffic to Surge's verified secondary loopback HTTP listener or `downloads.claude.ai:443` / `releases.claude.com:443`, auto-closes when `/Applications/Claude.app` upgrades (with a one-click **Relaunch protected** button), and revokes immediately on expiry, sleep, or route drift.
 - **CLI / script launch**: You can also use the bundled helper script:
 
 ```bash
@@ -80,4 +82,4 @@ The connection journal retains only the latest 80 protected-client metadata even
 
 Periodic profile and exit checks are not per-packet cryptographic route proof. Physical network loss/recovery, full reboot/wake, provider crashes, early boot traffic and complete unknown-attribution coverage still require dedicated live acceptance. Signing and notarization do not guarantee zero IP exposure or account safety; see [Security Model](../SECURITY.md) and [Validation Status](FEATURE-STATUS.md).
 
-Develop safely using hostless **00 Guard Tests** and offline **01 Preview (Safe)**. `Guard/App/GuardPreviews.swift` provides 17 `#Preview` scenarios in Xcode Canvas covering main window states/themes, menu bar states, and Dock badges; production schemes build without activating filtering. See [Contributing](../CONTRIBUTING.md).
+Develop safely using hostless **00 Guard Tests** and offline **01 Preview (Safe)**. `Guard/App/GuardPreviews.swift` provides 20 `#Preview` scenarios in Xcode Canvas covering main window states/themes, menu bar states, and Dock badges; production schemes build without activating filtering. See [Contributing](../CONTRIBUTING.md).

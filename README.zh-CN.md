@@ -12,7 +12,7 @@
 </p>
 
 > [!IMPORTANT]
-> **使用前必读（`v0.5.0` · MIT 开源 · 保护需手动显式开启）：**
+> **使用前必读（`v0.6.0` · MIT 开源 · 保护需手动显式开启）：**
 > - **不是 VPN、代理工具，也不构成任何账号安全保证。** 所有流量均由你独立管理的 Surge 转发；Guard 仅在本机审查与过滤受保护客户端套接字，无法防止由 Anthropic 服务端风控、账单或身份核验引发的限制。
 > - **独立开源项目。** 与 Anthropic 及 Surge 无隶属、背书或赞助关系。
 
@@ -61,7 +61,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Homebrew Cask** *（推荐）* | `brew install --cask leizikang/tap/fuck-anthropic-guard` | Developer ID 签名与 Apple 公证，Universal 2（`arm64` + `x86_64`），macOS 14+ |
 | **Homebrew 升级** | `brew update && brew upgrade --cask leizikang/tap/fuck-anthropic-guard` | 升级网络系统扩展前请先退出运行中的 Claude 客户端 |
-| **直接下载 ZIP** | [GitHub Releases（`v0.5.0`）](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest) | 解压后将 `fuck-anthropic guard.app` 拖入 `/Applications` |
+| **直接下载 ZIP** | [GitHub Releases（`v0.6.0`）](https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest) | 解压后将 `fuck-anthropic guard.app` 拖入 `/Applications` |
 | **设置与升级指南** | [中文设置指南](./docs/UserGuide.zh-CN.md) · [在线网页版指南](https://leizikang.github.io/fuck-anthropic-guard/UserGuide.zh-CN.html) | Surge 专用 `IN-PORT` 规则配置与 macOS 系统扩展授权步骤 |
 
 安装应用本身**不会**自动开启网络过滤。启用前请先在你独立管理的 Surge 中准备专用本地 HTTP 监听端口（如 `127.0.0.1:6154`），确保**第一条**生效规则为锁定 Hysteria2 策略的 `IN-PORT,6154,<策略名>`（严禁包含 `DIRECT`），再按 [设置与升级指南](./docs/UserGuide.zh-CN.md) 逐步启用。
