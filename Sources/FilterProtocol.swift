@@ -36,6 +36,7 @@ enum FilterConstants {
 
 @objc protocol FilterControlProtocol {
     func updatePolicy(_ data: Data, reply: @escaping (Bool) -> Void)
+    func reloadBinding(_ data: Data, reply: @escaping (Bool) -> Void)
     func status(reply: @escaping (Data) -> Void)
 }
 
@@ -49,6 +50,8 @@ struct FilterPolicyUpdate: Codable {
     let block: Bool
     var validUntil: TimeInterval? = nil
     var blockReason: String? = nil
+    var desktopUpdateUntil: TimeInterval? = nil
+    var desktopUpdateProxy: ProxyEndpoint? = nil
 }
 
 /// Connection metadata only; memory bounded, never packet content or URL paths.
@@ -75,12 +78,12 @@ struct GuardConnectionEvent: Codable, Equatable {
 
 struct GuardConnectionJournal {
     static let limit = 80
-    static let causes: Set<String> = ["startup", "lease-expired", "host-blocked", "manual-block", "probe-unavailable", "exit-mismatch", "exit-unknown", "policy-unverified", "requirements-incomplete", "network-change", "configuration-change", "sleep", "wake", "scope-capacity", "identity-cache-capacity", "identity-check-capacity", "identity-check-duplicate", "coverage-unknown", "identity-unknown", "control-connected", "control-lost", "surge-process-lost", "policy-rejected", "cli-signature-unverified", "mode-or-interception-unverified", "temporary-rules-present-or-unknown", "dedicated-listener-unverified", "effective-contract-unverified", "runtime-drift-or-read-failure", "audit-deadline-exceeded"]
+    static let causes: Set<String> = ["startup", "lease-expired", "host-blocked", "manual-block", "probe-unavailable", "exit-mismatch", "exit-unknown", "policy-unverified", "requirements-incomplete", "network-change", "configuration-change", "sleep", "wake", "scope-capacity", "identity-cache-capacity", "identity-check-capacity", "identity-check-duplicate", "coverage-unknown", "identity-unknown", "control-connected", "control-lost", "surge-process-lost", "policy-rejected", "cli-signature-unverified", "mode-or-interception-unverified", "temporary-rules-present-or-unknown", "dedicated-listener-unverified", "effective-contract-unverified", "runtime-drift-or-read-failure", "audit-deadline-exceeded", "profile-digest-changed", "binding-reloaded", "binding-mismatch", "unsupported-section", "first-rule-mismatch", "policy-unsupported", "desktop-update-ended"]
     static func blockCause(shouldBlock: Bool, validUntil: TimeInterval?, now: TimeInterval, last: String) -> String {
         if !shouldBlock, let expiry = validUntil, now >= expiry { return "lease-expired" }
         return causes.contains(last) ? last : "host-blocked"
     }
-    static let reasons: Set<String> = ["verified-route", "wrong-endpoint", "permission-unavailable", "flow-capacity", "permission-withdrawn"]
+    static let reasons: Set<String> = ["verified-route", "desktop-update-window", "wrong-endpoint", "permission-unavailable", "flow-capacity", "permission-withdrawn"]
     private(set) var events: [GuardConnectionEvent] = []
     private(set) var allowed = 0
     private(set) var denied = 0
@@ -121,6 +124,9 @@ struct FilterStatus: Codable {
     var identityCacheOverflows: Int? = nil
     var identityCacheUnknown: Int? = nil
     var pendingIdentityChecks: Int? = nil
+    var expectedProfileDigest: String? = nil
+    var desktopUpdateActive: Bool? = nil
+    var desktopUpdateRemainingSeconds: Int? = nil
 }
 
 /// Shared pure decision logic. An absent/stale policy never allows a protected flow.
@@ -176,6 +182,7 @@ struct FilterSourceIdentity {
     let official: Bool
     let infrastructure: Bool
     var trustedHost = false
+    var verifiedAnthropicDesktop = false
     var requiresProtectedRoute: Bool { official }
 }
 

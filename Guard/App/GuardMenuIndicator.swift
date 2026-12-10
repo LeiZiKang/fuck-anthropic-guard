@@ -32,6 +32,10 @@ struct GuardUISnapshot {
     var lastInterruptionReason = ""
     var recentlyRecovered = false
     var capacityDetail = ""
+    var hotReloadAvailable = false
+    var desktopUpdateActive = false
+    var desktopUpdateRemainingSeconds = 0
+    var desktopVersionUpdated = false
 
     var pausedExplanation: String {
         L10n.text("连接检查已暂停，Guard不会发放新的连接许可。点击“恢复连接检查”后才会核验路径；继续等待或重开App不会自动恢复。", "Connection checks are paused; Guard will not issue new connection permission. Choose Resume checks to verify the route. Waiting or reopening the app will not resume checks.") + "\n" +
@@ -41,6 +45,13 @@ struct GuardUISnapshot {
     var displayedReason: String { state == .paused ? pausedExplanation : reason }
     var canEdit: Bool { configured == false && !pending }
     var canEnable: Bool { !pending && !monitoring && state != .verified && configured != nil }
+    var canHotReload: Bool { configured == true && journalFresh && !pending && hotReloadAvailable }
+    var canStartDesktopUpdate: Bool { state == .verified && configured == true && monitoring && journalFresh && !pending && !desktopUpdateActive }
+
+    static func formattedCountdown(_ seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        return String(format: "%02d:%02d", clamped / 60, clamped % 60)
+    }
 }
 
 /// Single presentation indicator shared by both the menu bar and the Dock icon.

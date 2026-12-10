@@ -6,13 +6,17 @@ import OSLog
 final class FilterController: NSObject {
     var onUpdate: (() -> Void)?
     var onPolicyInvalidated: (() -> Void)?
-    private var providerGeneration: Int?
-    private var providerBootID: String?
-    private var controlSessionID: String?
+    var providerGeneration: Int?
+    var providerBootID: String?
+    var controlSessionID: String?
+    var providerProfileDigest: String?
     private(set) var policyChallenge = ""
     private(set) var policyScopeDigest = ""
-    private var policyEvidence: LocalPolicyEvidence?
-    private let auditor = LocalSurgeAuditor()
+    var policyEvidence: LocalPolicyEvidence?
+    let auditor = LocalSurgeAuditor()
+    let hotReloadQueue = DispatchQueue(label: "CCW.HotReload", qos: .userInitiated)
+    var hotReload = HotReloadCoordinator()
+    var hotReloadDisconnectHandler: (() -> Void)?
     var onPolicyUpdated: (() -> Void)?
     var policyAuditReason: String { auditor.reason }
     private(set) var invalidationReason = "startup"
@@ -23,12 +27,37 @@ final class FilterController: NSObject {
     var statusTimer: DispatchSourceTimer?
     private var reconnectAttempts = 0
     var retryScheduled = false
-    private var policyRequestID = 0
-    private var lastPolicyPayload: Data?
-    private var issuedBlockReason: String?
+    var policyRequestID = 0
+    var lastPolicyPayload: Data?
+    var issuedBlockReason: String?
+    var desktopUpdateUntil: TimeInterval?
+    var providerDesktopUpdateActive = false
+    var providerDesktopUpdateRemaining = 0
+    var desktopUpdateTracker = DesktopUpdateTracker()
+    var desktopVersionUpdated = false
     private let evidenceLog = Logger(subsystem: "com.leizikang.claude-connection-watcher", category: "EvidenceDiagnostics")
     private var evidenceLogBudget = 40
     private var lastEvidenceLog: TimeInterval = -.infinity
+
+    var hasBindingMismatch: Bool {
+        HotReloadCoordinator.hasBindingMismatch(configured: configured, active: active,
+            hostDigest: requirements.expectedProfileDigest, providerDigest: providerProfileDigest)
+    }
+
+    var hotReloadAvailable: Bool {
+        configured == true && active && !pending && !hotReload.isBusy && (auditor.hasDigestDrift || hasBindingMismatch)
+    }
+
+    var desktopUpdateActive: Bool {
+        DesktopSelfUpdatePolicy.isWindowActive(until: desktopUpdateUntil, at: LeaseClock.now)
+            && !blocking && active && providerDesktopUpdateActive
+    }
+
+    var desktopUpdateRemainingSeconds: Int {
+        guard desktopUpdateActive else { return 0 }
+        let hostRemaining = DesktopSelfUpdatePolicy.remainingSeconds(until: desktopUpdateUntil, at: LeaseClock.now)
+        return providerDesktopUpdateRemaining > 0 ? min(hostRemaining, providerDesktopUpdateRemaining) : hostRemaining
+    }
 
     var protectionExplanation: String {
         if let message { return message.value }
@@ -41,7 +70,7 @@ final class FilterController: NSObject {
         return ProtectionReason.title(policyAuditReason)
     }
 
-    private(set) var requirements = RouteRequirements()
+    var requirements = RouteRequirements()
     private(set) var connectionEvents: [GuardConnectionEvent] = []
     private(set) var connectionAllowed: Int?
     private(set) var connectionDenied: Int?
@@ -83,8 +112,9 @@ final class FilterController: NSObject {
         guard bundled else { return }
         if resetRetries { reconnectAttempts = 0 }
         callbacks.reconnect()
-        providerGeneration = nil; providerBootID = nil; controlSessionID = nil
+        providerGeneration = nil; providerBootID = nil; controlSessionID = nil; providerProfileDigest = nil
         policyChallenge = ""; policyScopeDigest = ""; policyEvidence = nil
+        desktopUpdateUntil = nil; providerDesktopUpdateActive = false; providerDesktopUpdateRemaining = 0
         auditor.invalidate()
         onPolicyInvalidated?()
         let generation = callbacks.generation
@@ -151,10 +181,12 @@ final class FilterController: NSObject {
 
     private func connectionFailed() {
         callbacks.reconnect()
-        providerGeneration = nil; providerBootID = nil; controlSessionID = nil
+        providerGeneration = nil; providerBootID = nil; controlSessionID = nil; providerProfileDigest = nil
         policyChallenge = ""; policyScopeDigest = ""; policyEvidence = nil
+        desktopUpdateUntil = nil; providerDesktopUpdateActive = false; providerDesktopUpdateRemaining = 0
         auditor.invalidate()
         onPolicyInvalidated?()
+        abortInFlightHotReloadOnDisconnect()
         let generation = callbacks.generation
         connection?.invalidate(); connection = nil
         statusTimer?.cancel(); statusTimer = nil
@@ -196,9 +228,17 @@ final class FilterController: NSObject {
         }
         guard let connection else { return }
         let generation = callbacks.generation
-        let block = routeGate != .matched
+        let bindingMismatch = hasBindingMismatch
+        let block = routeGate != .matched || bindingMismatch || hotReload.state != .idle
+        if block || !DesktopSelfUpdatePolicy.isWindowActive(until: desktopUpdateUntil, at: LeaseClock.now) {
+            desktopUpdateUntil = nil
+        } else if desktopUpdateTracker.observe(currentVersion: DesktopUpdateTracker.installedDesktopVersion()) {
+            desktopVersionUpdated = true
+            desktopUpdateUntil = nil
+        }
         let diagnostic: String
         if let blockReason, GuardConnectionJournal.causes.contains(blockReason) { diagnostic = blockReason }
+        else if bindingMismatch { diagnostic = "binding-mismatch" }
         else {
             switch routeGate {
             case .matched: diagnostic = "host-blocked"
@@ -213,10 +253,12 @@ final class FilterController: NSObject {
         let expiry = block ? nil : report.map {
             min($0.checkedUptime + FilterDecisionState.lease, policyEvidence?.expiresClock ?? 0)
         }
+        let updateUntil = block ? nil : desktopUpdateUntil
+        let updateProxy = updateUntil == nil ? nil : policyEvidence?.systemProxyEndpoint
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         let payload = FilterPolicyUpdate(providerGeneration: providerGeneration, policyEvidence: policyEvidence,
             bootID: providerBootID, controlSessionID: controlSessionID, block: block, validUntil: expiry,
-            blockReason: block ? diagnostic : nil)
+            blockReason: block ? diagnostic : nil, desktopUpdateUntil: updateUntil, desktopUpdateProxy: updateProxy)
         guard let fingerprint = try? encoder.encode(payload), fingerprint != lastPolicyPayload else { return }
         policyRequestID += 1
         let requestID = policyRequestID
@@ -238,7 +280,7 @@ final class FilterController: NSObject {
         }
     }
 
-    private func readStatus() {
+    func readStatus() {
         guard let connection, let token = callbacks.begin() else { return }
         let requestedAt = LeaseClock.now
         GuardControlQueue.queue.asyncAfter(deadline: .now() + 5) { [weak self] in
@@ -265,6 +307,9 @@ final class FilterController: NSObject {
                       (status.connectionAllowed ?? 0) >= 0, (status.connectionDenied ?? 0) >= 0 else { self.connectionFailed(); return }
                 self.policyChallenge = status.policyChallenge ?? ""
                 self.policyScopeDigest = status.scopeDigest ?? ""
+                self.providerProfileDigest = status.expectedProfileDigest
+                self.providerDesktopUpdateActive = status.desktopUpdateActive == true
+                self.providerDesktopUpdateRemaining = max(0, status.desktopUpdateRemainingSeconds ?? 0)
                 if self.providerGeneration != status.networkGeneration || self.providerBootID != status.bootID || self.controlSessionID != status.controlSessionID {
                     self.providerBootID = status.bootID; self.controlSessionID = status.controlSessionID
                     self.providerGeneration = status.networkGeneration
@@ -294,6 +339,11 @@ final class FilterController: NSObject {
 
     func finishDisable() {
         message = nil; configured = false; callbacks.reconnect(); retryScheduled = false
+        providerProfileDigest = nil; desktopUpdateUntil = nil
+        providerDesktopUpdateActive = false; providerDesktopUpdateRemaining = 0
+        desktopUpdateTracker.clear(); desktopVersionUpdated = false
+        hotReloadDisconnectHandler = nil
+        hotReload.reset()
         acknowledgement.invalidate(); connection?.invalidate(); connection = nil
         statusTimer?.cancel(); statusTimer = nil
     }

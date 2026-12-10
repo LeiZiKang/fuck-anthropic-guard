@@ -96,6 +96,7 @@ final class ProcessInventory {
     static func isProtected(_ identity: ProcessIdentity) -> Bool {
         let path = identity.executablePath.lowercased()
         if identity.pid <= 1 || identity.pid == getpid() { return true }
+        if DesktopSelfUpdatePolicy.isShipItPath(identity.executablePath) { return true }
         // Network transports are infrastructure, never a user-app quit target.
         // Apply this guard again immediately before every signal.
         let protectedFragments = ["claude connection watcher.app/", "claude network guard.app/",

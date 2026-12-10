@@ -127,6 +127,14 @@ struct FilterSourceIdentifier {
             runningID: signingID, runningTeam: team,
             verifiedID: postValidation?[kSecCodeInfoIdentifier as String] as? String,
             verifiedTeam: postValidation?[kSecCodeInfoTeamIdentifier as String] as? String)
+        let anthropicAnchor = signingRequirements.requirement("anchor apple generic and certificate leaf[subject.OU] = \"Q6L2SF6YDW\"")
+        let verifiedShipIt = DesktopSelfUpdatePolicy.isVerifiedShipIt(signingID: signingID, team: team, signatureValid: signedIdentity)
+            && postValidation?[kSecCodeInfoIdentifier as String] as? String == signingID
+            && postValidation?[kSecCodeInfoTeamIdentifier as String] as? String == team
+            && anthropicAnchor.map { SecCodeCheckValidity(code, [], $0) == errSecSuccess } == true
+        if verifiedShipIt {
+            return FilterSourceIdentity(uid: uid, bundleID: signingID, official: false, infrastructure: false, trustedHost: false)
+        }
         if signedIdentity, !controlUtility, let generalAnchor, let appPath {
             var enclosing: SecStaticCode?
             if SecStaticCodeCreateWithPath(URL(fileURLWithPath: appPath) as CFURL, [], &enclosing) == errSecSuccess,
@@ -165,8 +173,10 @@ struct FilterSourceIdentifier {
         let infrastructure = FilterScope.trustedInfrastructure(team: team, identifier: bundleID, signatureValid: signedIdentity)
         let trustedHost = signingID == "com.leizikang.claude-connection-watcher"
             && signingRequirements.requirement(FilterConstants.hostRequirement).map { SecCodeCheckValidity(code, [], $0) == errSecSuccess } == true
+        let verifiedDesktop = official && bundleID == DesktopSelfUpdatePolicy.desktopBundleID
         return FilterSourceIdentity(uid: uid, bundleID: bundleID,
                                     official: official || descendant,
-                                    infrastructure: infrastructure, trustedHost: trustedHost)
+                                    infrastructure: infrastructure, trustedHost: trustedHost,
+                                    verifiedAnthropicDesktop: verifiedDesktop)
     }
 }

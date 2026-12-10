@@ -130,6 +130,13 @@ enum ProtectionReason {
         case "control-connected": return L10n.text("控制连接更新，需重新检查", "New control session; recheck required")
         case "sleep": return L10n.text("系统休眠", "System sleeping")
         case "wake": return L10n.text("系统恢复，等待验证", "System awake; awaiting verification")
+        case "profile-digest-changed": return L10n.text("Surge 配置摘要已变更（仍符合安全契约），需审阅并热更新绑定", "Surge profile digest changed (contract valid); review and hot-reload binding")
+        case "binding-reloaded": return L10n.text("配置绑定已热更新，正在重新验证路径", "Binding hot-reloaded; re-verifying route")
+        case "binding-mismatch": return L10n.text("宿主与过滤扩展的配置绑定不一致，保持阻断", "Host and filter binding mismatch; keeping connections blocked")
+        case "unsupported-section": return L10n.text("Surge 启用了不受支持的区块（如模块/MITM/脚本/重写）", "Surge contains unsupported sections (Module/MITM/Script/Rewrite)")
+        case "first-rule-mismatch": return L10n.text("首条生效规则不是指定的 IN-PORT 规则", "First effective rule does not match the configured IN-PORT rule")
+        case "policy-unsupported": return L10n.text("受保护策略组或上游节点不符合 Guard 契约", "Protected policy group or upstream node does not match Guard contract")
+        case "desktop-update-ended": return L10n.text("Claude Desktop 自更新窗口已结束", "Claude Desktop self-update window ended")
         default: return L10n.text("许可失效或等待验证", "Lease invalid or awaiting verification")
         }
     }

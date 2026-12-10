@@ -14,6 +14,7 @@ struct LocalPolicyEvidence: Codable {
     let listenerVerified: Bool
     let runtimeStable: Bool
     var surgeOwner: ProcessIdentity? = nil
+    var systemProxyEndpoint: ProxyEndpoint? = nil
 }
 
 enum PolicyEvidenceVerifier {
@@ -55,24 +56,75 @@ enum SurgeContract {
     }
 
     static func validate(profile: String, requirements: RouteRequirements) -> Bool {
-        guard requirements.localAuditConfigured, profile.utf8.count <= 2_000_000, let endpoint = requirements.proxy, ["http", "socks"].contains(endpoint.kind),
-              ![6152, 6153].contains(endpoint.port),
-              !requirements.surgePolicy.isEmpty, !["DIRECT", "REJECT", "PROXY"].contains(requirements.surgePolicy.uppercased()),
-              [reviewDigest(profile), PolicyEvidenceVerifier.digest(Data(profile.utf8))].contains(requirements.expectedProfileDigest) else { return false }
+        diagnose(profile: profile, requirements: requirements) == .valid
+    }
+
+    static func sectionSummary(_ profile: String) -> [String: Int] {
+        var counts: [String: Int] = [:]; var section = ""
+        for raw in profile.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("//") { continue }
+            if line.hasPrefix("["), line.hasSuffix("]") {
+                section = String(line.dropFirst().dropLast()).lowercased()
+                counts[section] = counts[section] ?? 0; continue
+            }
+            if !section.isEmpty { counts[section, default: 0] += 1 }
+        }
+        return counts
+    }
+
+    static func secondaryLoopbackHTTPListener(profile: String, dedicated: ProxyEndpoint) -> ProxyEndpoint? {
+        guard dedicated.kind == "http", dedicated.address == "127.0.0.1" else { return nil }
+        var inGeneral = false
+        for raw in profile.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("//") { continue }
+            if line.hasPrefix("["), line.hasSuffix("]") {
+                inGeneral = line.lowercased() == "[general]"; continue
+            }
+            guard inGeneral, let sep = line.firstIndex(of: "=") else { continue }
+            let key = line[..<sep].trimmingCharacters(in: .whitespaces).lowercased()
+            guard key == "http-listen" else { continue }
+            let entries = line[line.index(after: sep)...].components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            for entry in entries where entry != dedicated.label {
+                let parts = entry.split(separator: ":", maxSplits: 1).map(String.init)
+                guard parts.count == 2,
+                      let candidate = ProxyEndpoint.parse(address: parts[0], port: parts[1], kind: "http"),
+                      candidate.address == "127.0.0.1", candidate != dedicated else { continue }
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    static func diagnose(profile: String, requirements: RouteRequirements) -> SurgeContractDiagnosis {
+        guard requirements.isConfigured, profile.utf8.count <= 2_000_000,
+              let endpoint = requirements.proxy, ["http", "socks"].contains(endpoint.kind),
+              ![6152, 6153, 6162, 6163].contains(endpoint.port),
+              !requirements.surgePolicy.isEmpty,
+              !requirements.surgePolicy.contains(where: { ",\n\r".contains($0) }),
+              !["DIRECT", "REJECT", "PROXY"].contains(requirements.surgePolicy.uppercased()) else {
+            return .contractInvalid(reason: "requirements-incomplete")
+        }
         var sections: [String: [String]] = [:]; var section = ""
         for raw in profile.components(separatedBy: .newlines) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("//") { continue }
             if line.hasPrefix("["), line.hasSuffix("]") {
                 section = String(line.dropFirst().dropLast()).lowercased()
-                guard sections[section] == nil else { return false }; sections[section] = []; continue
+                guard sections[section] == nil else { return .contractInvalid(reason: "effective-contract-unverified") }
+                sections[section] = []; continue
             }
-            guard !section.isEmpty, !["!", "$", "%"].contains(String(line.prefix(1))) else { return false }
+            guard !section.isEmpty, !["!", "$", "%"].contains(String(line.prefix(1))) else {
+                return .contractInvalid(reason: "effective-contract-unverified")
+            }
             sections[section, default: []].append(line)
         }
-        guard Set(sections.keys).isSubset(of: ["general", "proxy", "proxy group", "rule", "host"]) else { return false }
+        guard Set(sections.keys).isSubset(of: ["general", "proxy", "proxy group", "rule", "host"]) else {
+            return .contractInvalid(reason: "unsupported-section")
+        }
         for unsupported in ["script", "url rewrite", "header rewrite", "body rewrite", "module", "mitm", "subnet"] {
-            if sections[unsupported]?.isEmpty == false { return false }
+            if sections[unsupported]?.isEmpty == false { return .contractInvalid(reason: "unsupported-section") }
         }
         func pairs(_ key: String) -> [String: String]? {
             var result: [String: String] = [:]
@@ -86,9 +138,14 @@ enum SurgeContract {
         }
         func csv(_ value: String) -> [String] { value.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) } }
         guard let general = pairs("general"), let proxies = pairs("proxy"), let groups = pairs("proxy group"),
-              let listeners = general[endpoint.kind == "http" ? "http-listen" : "socks5-listen"].map(csv), listeners.count >= 2, listeners.contains(endpoint.label),
-              let firstRule = sections["rule"]?.first,
-              csv(firstRule) == ["IN-PORT", String(endpoint.port), requirements.surgePolicy] else { return false }
+              let listeners = general[endpoint.kind == "http" ? "http-listen" : "socks5-listen"].map(csv),
+              listeners.count >= 2, listeners.contains(endpoint.label) else {
+            return .contractInvalid(reason: "dedicated-listener-unverified")
+        }
+        guard let firstRule = sections["rule"]?.first,
+              csv(firstRule) == ["IN-PORT", String(endpoint.port), requirements.surgePolicy] else {
+            return .contractInvalid(reason: "first-rule-mismatch")
+        }
         var node = requirements.surgePolicy.lowercased()
         var backup: String?
         if let group = groups[node] {
@@ -98,42 +155,62 @@ enum SurgeContract {
                       Set(fields.suffix(2).map { $0.lowercased() }) == Set(["interval=30", "evaluate-before-use=true"]),
                       groups[fields[1].lowercased()] == nil, groups[fields[2].lowercased()] == nil,
                       !["direct", "reject", "proxy"].contains(fields[1].lowercased()),
-                      !["direct", "reject", "proxy"].contains(fields[2].lowercased()) else { return false }
+                      !["direct", "reject", "proxy"].contains(fields[2].lowercased()) else {
+                    return .contractInvalid(reason: "policy-unsupported")
+                }
                 backup = fields[2].lowercased()
             } else {
-                guard fields.count == 2, fields[0].lowercased() == "select", groups[fields[1].lowercased()] == nil else { return false }
+                guard fields.count == 2, fields[0].lowercased() == "select", groups[fields[1].lowercased()] == nil else {
+                    return .contractInvalid(reason: "policy-unsupported")
+                }
             }
             node = fields[1].lowercased()
         }
         if let backup {
-            guard let definition = proxies[backup] else { return false }
+            guard let definition = proxies[backup] else { return .contractInvalid(reason: "policy-unsupported") }
             let fields = csv(definition)
             guard fields.count >= 3, fields[0].lowercased() == "https",
                   (IPAddress.normalize(fields[1]) != nil || fields[1] == "masked"),
-                  let port = UInt16(fields[2]), port > 0 else { return false }
+                  let port = UInt16(fields[2]), port > 0 else { return .contractInvalid(reason: "policy-unsupported") }
             var settings: [String: String] = [:]
             for field in fields.dropFirst(3) {
-                guard let separator = field.firstIndex(of: "=") else { return false }
+                guard let separator = field.firstIndex(of: "=") else { return .contractInvalid(reason: "policy-unsupported") }
                 let key = field[..<separator].trimmingCharacters(in: .whitespaces).lowercased()
-                guard ["username", "password", "sni", "skip-cert-verify", "always-use-connect", "test-url", "test-timeout"].contains(key), settings[key] == nil else { return false }
+                guard ["username", "password", "sni", "skip-cert-verify", "always-use-connect", "test-url", "test-timeout"].contains(key), settings[key] == nil else {
+                    return .contractInvalid(reason: "policy-unsupported")
+                }
                 settings[key] = field[field.index(after: separator)...].trimmingCharacters(in: .whitespaces)
             }
             guard (settings["skip-cert-verify"] ?? "false") == "false", settings["always-use-connect"] == "true",
                   settings["username"]?.isEmpty == false, settings["password"]?.isEmpty == false,
                   let sni = settings["sni"], sni.range(of: #"\A[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\z"#, options: .regularExpression) != nil,
-                  settings["test-url"] == "http://www.gstatic.com/generate_204", settings["test-timeout"] == "10" else { return false }
+                  settings["test-url"] == "http://www.gstatic.com/generate_204", settings["test-timeout"] == "10" else {
+                return .contractInvalid(reason: "policy-unsupported")
+            }
         }
-        guard let definition = proxies[node] else { return false }
+        guard let definition = proxies[node] else { return .contractInvalid(reason: "policy-unsupported") }
         let parts = csv(definition)
-        guard parts.count >= 3, parts[0].lowercased() == "hysteria2", !parts[1].isEmpty, !parts[2].isEmpty else { return false }
+        guard parts.count >= 3, parts[0].lowercased() == "hysteria2", !parts[1].isEmpty, !parts[2].isEmpty else {
+            return .contractInvalid(reason: "policy-unsupported")
+        }
         var options: [String: String] = [:]
         for option in parts.dropFirst(3) {
-            guard let separator = option.firstIndex(of: "=") else { return false }
+            guard let separator = option.firstIndex(of: "=") else { return .contractInvalid(reason: "policy-unsupported") }
             let name = option[..<separator].trimmingCharacters(in: .whitespaces).lowercased()
-            guard ["password", "sni", "skip-cert-verify", "server-cert-fingerprint-sha256"].contains(name), options[name] == nil else { return false }
+            guard ["password", "sni", "skip-cert-verify", "server-cert-fingerprint-sha256"].contains(name), options[name] == nil else {
+                return .contractInvalid(reason: "policy-unsupported")
+            }
             options[name] = option[option.index(after: separator)...].trimmingCharacters(in: .whitespaces)
         }
-        return (options["skip-cert-verify"]?.lowercased() ?? "false") == "false"
+        guard (options["skip-cert-verify"]?.lowercased() ?? "false") == "false" else {
+            return .contractInvalid(reason: "policy-unsupported")
+        }
+        let actualDigest = reviewDigest(profile)
+        guard requirements.localAuditConfigured,
+              [actualDigest, PolicyEvidenceVerifier.digest(Data(profile.utf8))].contains(requirements.expectedProfileDigest) else {
+            return .profileDigestChanged(actualDigest: actualDigest)
+        }
+        return .valid
     }
 }
 
@@ -144,6 +221,7 @@ struct PolicyCheckpoint {
     let checkedClock: TimeInterval
     let runtime: Data
     let owner: ProcessIdentity
+    var systemProxyEndpoint: ProxyEndpoint? = nil
 }
 
 enum RollingPolicyEvidence {
@@ -151,6 +229,7 @@ enum RollingPolicyEvidence {
     static func combine(_ first: PolicyCheckpoint, _ second: PolicyCheckpoint, challenge: String, scope: String, profile: String, now: Date, clock: TimeInterval) -> LocalPolicyEvidence? {
         let key = binding(challenge: challenge, scope: scope, profile: profile)
         guard first.binding == key, second.binding == key, first.runtime == second.runtime, first.owner == second.owner,
+              first.systemProxyEndpoint == second.systemProxyEndpoint,
               first.checkedClock.isFinite, second.checkedClock.isFinite, clock.isFinite,
               first.checkedClock < second.checkedClock, second.checkedClock <= clock,
               clock - first.checkedClock < 5,
@@ -158,6 +237,7 @@ enum RollingPolicyEvidence {
               second.checkedAt <= now.timeIntervalSince1970, now.timeIntervalSince1970 - first.checkedAt < 5 else { return nil }
         return LocalPolicyEvidence(challenge: challenge, scopeDigest: scope, activeProfileDigest: profile,
             checkedAt: first.checkedAt, checkedClock: first.checkedClock, expiresClock: first.checkedClock + 6,
-            dedicatedPortVerified: true, listenerVerified: true, runtimeStable: true, surgeOwner: first.owner)
+            dedicatedPortVerified: true, listenerVerified: true, runtimeStable: true, surgeOwner: first.owner,
+            systemProxyEndpoint: first.systemProxyEndpoint)
     }
 }

@@ -19,6 +19,12 @@ protocol WatcherModel: AnyObject {
     func recheck()
     func languageDidChange()
     func configure(_ value: RouteRequirements, completion: @escaping (String?) -> Void)
+    func prepareHotReload(completion: @escaping (Result<HotReloadProposal, LocalizedMessage>) -> Void)
+    func cancelHotReloadReview()
+    func commitHotReload(_ proposal: HotReloadProposal, completion: @escaping (Result<Void, LocalizedMessage>) -> Void)
+    func startDesktopUpdateWindow() -> Bool
+    func stopDesktopUpdateWindow()
+    func clearDesktopVersionUpdated()
     func enable()
     func disable(_ completion: @escaping (Bool) -> Void)
     func lock()
@@ -61,6 +67,7 @@ enum GuardEventFormatter {
     static func reasonTitle(_ reason: String) -> String {
         switch reason {
         case "verified-route": return L10n.text("专用入口和许可有效", "Verified endpoint and lease")
+        case "desktop-update-window": return L10n.text("Claude 自更新窗口放行", "Claude self-update window")
         case "wrong-endpoint": return L10n.text("未使用专用 TCP 入口", "Outside dedicated TCP endpoint")
         case "permission-unavailable": return L10n.text("连接许可无效或已过期", "Connection lease unavailable")
         case "flow-capacity": return L10n.text("已达可跟踪连接上限", "Flow tracking capacity reached")
@@ -110,6 +117,10 @@ final class PreviewModel: WatcherModel {
     let isPreview = true
     private var uiState: GuardUIState = .verified
     private var recentlyRecovered = false
+    private var hotReloadReady = false
+    private var updateWindowActive = false
+    private var updateWindowSeconds = 0
+    private var versionUpdated = false
     private let sampleTimestamp = Date(timeIntervalSince1970: 1796644800)
 
     var presentation: GuardUISnapshot {
@@ -118,17 +129,21 @@ final class PreviewModel: WatcherModel {
             allowed: uiState == .disabled ? nil : 18,
             denied: uiState == .disabled ? nil : 4,
             unknown: uiState == .disabled ? nil : 3,
-            reason: GuardString.previewDetail.text,
+            reason: hotReloadReady ? ProtectionReason.title("profile-digest-changed") : GuardString.previewDetail.text,
             notifications: L10n.text("通知 · 示例状态", "Notifications · Sample state"),
             events: sampleEvents,
             journalAvailable: true,
             journalFresh: uiState == .verified || uiState == .blocked || uiState == .paused,
             configured: uiState != .disabled,
-            monitoring: uiState == .verified || uiState == .checking,
+            monitoring: uiState == .verified || uiState == .checking || (uiState == .blocked && hotReloadReady),
             lastStatusAt: uiState == .disabled || uiState == .checking ? nil : Date()
         )
         snap.recentlyRecovered = recentlyRecovered
         snap.recentInterruptions = recentlyRecovered ? 1 : 0
+        snap.hotReloadAvailable = hotReloadReady
+        snap.desktopUpdateActive = updateWindowActive && uiState == .verified
+        snap.desktopUpdateRemainingSeconds = snap.desktopUpdateActive ? updateWindowSeconds : 0
+        snap.desktopVersionUpdated = versionUpdated
         return snap
     }
 
@@ -150,19 +165,52 @@ final class PreviewModel: WatcherModel {
     }
 
     func recheck() { onChange?() }
-    func showChecking() { uiState = .checking; recentlyRecovered = false; onChange?() }
-    func showPaused() { uiState = .paused; recentlyRecovered = false; onChange?() }
-    func showIdle() { uiState = .verified; recentlyRecovered = false; rows = []; onChange?() }
-    func showRecovering() { uiState = .verified; recentlyRecovered = true; onChange?() }
+    func showChecking() { uiState = .checking; recentlyRecovered = false; hotReloadReady = false; updateWindowActive = false; onChange?() }
+    func showPaused() { uiState = .paused; recentlyRecovered = false; hotReloadReady = false; updateWindowActive = false; onChange?() }
+    func showIdle() { uiState = .verified; recentlyRecovered = false; hotReloadReady = false; updateWindowActive = false; rows = []; onChange?() }
+    func showRecovering() { uiState = .verified; recentlyRecovered = true; hotReloadReady = false; updateWindowActive = false; onChange?() }
+    func showHotReloadReady() { uiState = .blocked; recentlyRecovered = false; hotReloadReady = true; updateWindowActive = false; onChange?() }
+    func showDesktopUpdateWindow(remaining: Int = 842, upgraded: Bool = false) {
+        uiState = .verified; recentlyRecovered = false; hotReloadReady = false
+        updateWindowActive = true; updateWindowSeconds = remaining; versionUpdated = upgraded; onChange?()
+    }
     func refresh() { onChange?() }
     func languageDidChange() {
         rows = rows.map { ClientRow(pid: $0.pid, name: $0.pid == 10001 ? GuardString.sampleDesktop.text : GuardString.sampleCLI.text) }
         onChange?()
     }
     func configure(_ value: RouteRequirements, completion: @escaping (String?) -> Void) { config = value; completion(nil); onChange?() }
-    func enable() { uiState = .verified; recentlyRecovered = false; stateMessage = GuardString.sampleAllowed.message; onChange?() }
-    func disable(_ completion: @escaping (Bool) -> Void) { uiState = .disabled; recentlyRecovered = false; stateMessage = GuardString.sampleDisabled.message; completion(true); onChange?() }
-    func lock() { uiState = .blocked; recentlyRecovered = false; stateMessage = GuardString.sampleBlocked.message; onChange?() }
+    func prepareHotReload(completion: @escaping (Result<HotReloadProposal, LocalizedMessage>) -> Void) {
+        let proposal = HotReloadProposal(
+            previousDigest: String(repeating: "a", count: 64),
+            candidateDigest: String(repeating: "b", count: 64),
+            endpoint: config.proxy ?? ProxyEndpoint.parse(address: "127.0.0.1", port: "6154")!,
+            surgePolicy: config.surgePolicy,
+            expectedExitAddresses: config.expectedExitAddresses,
+            sectionLineCounts: ["general": 12, "proxy": 9, "proxy group": 6, "rule": 48, "host": 3],
+            providerGeneration: 1,
+            bootID: "preview-boot",
+            controlSessionID: "preview-session",
+            capturedAt: sampleTimestamp
+        )
+        completion(.success(proposal))
+    }
+    func cancelHotReloadReview() {}
+    func commitHotReload(_ proposal: HotReloadProposal, completion: @escaping (Result<Void, LocalizedMessage>) -> Void) {
+        config = proposal.updatedRequirements(from: config)
+        hotReloadReady = false; uiState = .verified; recentlyRecovered = false
+        completion(.success(())); onChange?()
+    }
+    func startDesktopUpdateWindow() -> Bool {
+        guard uiState == .verified else { return false }
+        updateWindowActive = true; updateWindowSeconds = Int(DesktopSelfUpdatePolicy.defaultDuration); versionUpdated = false
+        onChange?(); return true
+    }
+    func stopDesktopUpdateWindow() { updateWindowActive = false; updateWindowSeconds = 0; onChange?() }
+    func clearDesktopVersionUpdated() { versionUpdated = false; onChange?() }
+    func enable() { uiState = .verified; recentlyRecovered = false; hotReloadReady = false; stateMessage = GuardString.sampleAllowed.message; onChange?() }
+    func disable(_ completion: @escaping (Bool) -> Void) { uiState = .disabled; recentlyRecovered = false; hotReloadReady = false; updateWindowActive = false; stateMessage = GuardString.sampleDisabled.message; completion(true); onChange?() }
+    func lock() { uiState = .blocked; recentlyRecovered = false; hotReloadReady = false; updateWindowActive = false; stateMessage = GuardString.sampleBlocked.message; onChange?() }
     func prepareTermination() -> () -> Void {
         let selected = Set(rows.map(\.pid))
         return { self.rows.removeAll { selected.contains($0.pid) }; self.onChange?() }

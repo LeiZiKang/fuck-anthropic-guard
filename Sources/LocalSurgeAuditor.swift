@@ -16,10 +16,16 @@ final class LocalSurgeAuditor {
     private var lastAttempt: TimeInterval = -.infinity
     private(set) var evidence: LocalPolicyEvidence?
     private(set) var reason = "waiting"
+    private(set) var diagnosis: SurgeContractDiagnosis = .contractInvalid(reason: "waiting")
+    var hasDigestDrift: Bool {
+        if case .profileDigestChanged = diagnosis { return true }
+        return false
+    }
     var onUpdate: (() -> Void)?
 
     func invalidate() {
         generation += 1; evidence = nil; baseline = nil
+        diagnosis = .contractInvalid(reason: "waiting")
         deferred?.cancel(); deferred = nil; lastAttempt = -.infinity
     }
 
@@ -60,7 +66,8 @@ final class LocalSurgeAuditor {
                     self.timingLog.notice("audit failure-step=\(failureDetail, privacy: .public) reason=\(result.reason, privacy: .public)")
                 }
                 guard self.generation == epoch else { return }
-                self.baseline = result.baseline; self.evidence = result.evidence; self.reason = result.reason
+                self.baseline = result.baseline; self.evidence = result.evidence
+                self.reason = result.reason; self.diagnosis = result.diagnosis
                 self.onUpdate?()
             }
         }
@@ -147,41 +154,102 @@ final class LocalSurgeAuditor {
         return value
     }
 
-    private static func validSnapshot(_ value: Snapshot, _ requirements: RouteRequirements) -> Bool {
-        guard let profile = value.get("profile")?["profile"] as? String,
-              SurgeContract.validate(profile: profile, requirements: requirements),
-              (value.get("temp")?["rules"] as? [Any])?.isEmpty == true,
-              let first = (value.get("rules")?["rules"] as? [String])?.first(where: {
-                  !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#")
-              }), let endpoint = requirements.proxy else { return false }
-        return first.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            == ["IN-PORT", String(endpoint.port), requirements.surgePolicy]
+    private static func diagnoseSnapshot(_ value: Snapshot, _ requirements: RouteRequirements) -> (diagnosis: SurgeContractDiagnosis, profile: String?) {
+        guard (value.get("temp")?["rules"] as? [Any])?.isEmpty == true else {
+            return (.contractInvalid(reason: "temporary-rules-present-or-unknown"), nil)
+        }
+        guard let profile = value.get("profile")?["profile"] as? String else {
+            return (.contractInvalid(reason: "effective-contract-unverified"), nil)
+        }
+        guard let first = (value.get("rules")?["rules"] as? [String])?.first(where: {
+            !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#")
+        }), let endpoint = requirements.proxy else {
+            return (.contractInvalid(reason: "first-rule-mismatch"), profile)
+        }
+        guard first.components(separatedBy: ",").map({ $0.trimmingCharacters(in: .whitespaces) })
+                == ["IN-PORT", String(endpoint.port), requirements.surgePolicy] else {
+            return (.contractInvalid(reason: "first-rule-mismatch"), profile)
+        }
+        return (SurgeContract.diagnose(profile: profile, requirements: requirements), profile)
     }
 
-    private static func checkpoint(requirements: RouteRequirements, binding: String, deadline: TimeInterval, diagnose: ((String) -> Void)?) -> PolicyCheckpoint? {
+    private static func verifiedSecondaryProxy(profile: String, dedicated: ProxyEndpoint, owner: ProcessIdentity) -> ProxyEndpoint? {
+        guard let secondary = SurgeContract.secondaryLoopbackHTTPListener(profile: profile, dedicated: dedicated),
+              ccw_owns_loopback_socket(owner.pid, secondary.port, 0, 1) == 1 else { return nil }
+        return secondary
+    }
+
+    private static func checkpoint(requirements: RouteRequirements, binding: String, deadline: TimeInterval, diagnose: ((String) -> Void)?) -> (checkpoint: PolicyCheckpoint?, diagnosis: SurgeContractDiagnosis, reason: String) {
         let began = LeaseClock.now, wall = Date().timeIntervalSince1970
-        guard let endpoint = requirements.proxy, verifiedCLI() else { diagnose?("checkpoint-signature"); return nil }
-        guard let owner = listener(endpoint, diagnose: diagnose) else { return nil }
+        guard let endpoint = requirements.proxy, verifiedCLI() else {
+            diagnose?("checkpoint-signature"); return (nil, .contractInvalid(reason: "cli-signature-unverified"), "cli-signature-unverified")
+        }
+        guard let owner = listener(endpoint, diagnose: diagnose) else {
+            return (nil, .contractInvalid(reason: "dedicated-listener-unverified"), "dedicated-listener-unverified")
+        }
         let sample = snapshot(deadline: deadline)
-        for key in ["status", "temp", "profile", "rules"] where sample.get(key) == nil { diagnose?("checkpoint-" + key + "-read"); return nil }
-        guard let runtime = stableStatus(sample.get("status")), validSnapshot(sample, requirements) else { diagnose?("checkpoint-contract"); return nil }
-        guard listener(endpoint, diagnose: diagnose) == owner, verifiedCLI() else { diagnose?("checkpoint-owner-changed"); return nil }
-        guard LeaseClock.now < deadline else { diagnose?("checkpoint-deadline"); return nil }
-        return PolicyCheckpoint(binding: binding, checkedAt: wall, checkedClock: began, runtime: runtime, owner: owner)
+        for key in ["status", "temp", "profile", "rules"] where sample.get(key) == nil {
+            diagnose?("checkpoint-" + key + "-read"); return (nil, .contractInvalid(reason: "runtime-drift-or-read-failure"), "runtime-drift-or-read-failure")
+        }
+        guard let runtime = stableStatus(sample.get("status")) else {
+            diagnose?("checkpoint-mode-or-interception"); return (nil, .contractInvalid(reason: "mode-or-interception-unverified"), "mode-or-interception-unverified")
+        }
+        let evaluated = diagnoseSnapshot(sample, requirements)
+        guard evaluated.diagnosis == .valid, let profile = evaluated.profile else {
+            diagnose?("checkpoint-contract:" + evaluated.diagnosis.reasonCode)
+            return (nil, evaluated.diagnosis, evaluated.diagnosis.reasonCode)
+        }
+        let secondaryProxy = verifiedSecondaryProxy(profile: profile, dedicated: endpoint, owner: owner)
+        guard listener(endpoint, diagnose: diagnose) == owner, verifiedCLI() else {
+            diagnose?("checkpoint-owner-changed"); return (nil, .contractInvalid(reason: "runtime-drift-or-read-failure"), "runtime-drift-or-read-failure")
+        }
+        guard LeaseClock.now < deadline else {
+            diagnose?("checkpoint-deadline"); return (nil, .contractInvalid(reason: "audit-deadline-exceeded"), "audit-deadline-exceeded")
+        }
+        let point = PolicyCheckpoint(binding: binding, checkedAt: wall, checkedClock: began, runtime: runtime, owner: owner, systemProxyEndpoint: secondaryProxy)
+        return (point, .valid, "local-policy-verified")
     }
 
-    private static func inspectRolling(previous: PolicyCheckpoint?, requirements: RouteRequirements, challenge: String, scope: String, diagnose: ((String) -> Void)?) -> (evidence: LocalPolicyEvidence?, baseline: PolicyCheckpoint?, reason: String) {
+    private static func inspectRolling(previous: PolicyCheckpoint?, requirements: RouteRequirements, challenge: String, scope: String, diagnose: ((String) -> Void)?) -> (evidence: LocalPolicyEvidence?, baseline: PolicyCheckpoint?, reason: String, diagnosis: SurgeContractDiagnosis) {
         let key = RollingPolicyEvidence.binding(challenge: challenge, scope: scope, profile: requirements.expectedProfileDigest)
         var first = previous
         let now = LeaseClock.now
         if first?.binding != key || first.map({ now < $0.checkedClock || now - $0.checkedClock >= 3 }) == true { first = nil }
         let deadline = (first?.checkedClock ?? now) + 4.8
-        if first == nil { first = checkpoint(requirements: requirements, binding: key, deadline: deadline, diagnose: diagnose) }
-        guard let first else { return (nil, nil, "runtime-drift-or-read-failure") }
-        guard let second = checkpoint(requirements: requirements, binding: key, deadline: deadline, diagnose: diagnose) else { return (nil, nil, "runtime-drift-or-read-failure") }
-        guard let value = RollingPolicyEvidence.combine(first, second, challenge: challenge, scope: scope, profile: requirements.expectedProfileDigest, now: Date(), clock: LeaseClock.now) else {
-            diagnose?("checkpoint-pair-mismatch-or-expired"); return (nil, second, "runtime-drift-or-read-failure")
+        if first == nil {
+            let step1 = checkpoint(requirements: requirements, binding: key, deadline: deadline, diagnose: diagnose)
+            guard let point = step1.checkpoint else { return (nil, nil, step1.reason, step1.diagnosis) }
+            first = point
         }
-        return (value, second, "local-policy-verified")
+        guard let first else { return (nil, nil, "runtime-drift-or-read-failure", .contractInvalid(reason: "runtime-drift-or-read-failure")) }
+        let step2 = checkpoint(requirements: requirements, binding: key, deadline: deadline, diagnose: diagnose)
+        guard let second = step2.checkpoint else { return (nil, nil, step2.reason, step2.diagnosis) }
+        guard let value = RollingPolicyEvidence.combine(first, second, challenge: challenge, scope: scope, profile: requirements.expectedProfileDigest, now: Date(), clock: LeaseClock.now) else {
+            diagnose?("checkpoint-pair-mismatch-or-expired")
+            return (nil, second, "runtime-drift-or-read-failure", .contractInvalid(reason: "runtime-drift-or-read-failure"))
+        }
+        return (value, second, "local-policy-verified", .valid)
+    }
+
+    /// Reads and validates a live Surge snapshot for controlled hot-reload review or pre-commit re-verification.
+    static func inspectHotReloadCandidate(requirements: RouteRequirements) -> Result<(digest: String, sectionCounts: [String: Int]), LocalizedMessage> {
+        let deadline = LeaseClock.now + 4.8
+        guard let endpoint = requirements.proxy, verifiedCLI() else { return .failure(GuardString.surgeReadFailed.message) }
+        guard listener(endpoint) != nil else {
+            return .failure(LocalizedMessage("未验证到正在监听专用端口的 Surge 进程，无法热更新。", "Could not verify Surge listening on the dedicated port; hot reload refused."))
+        }
+        let sample = snapshot(deadline: deadline)
+        for key in ["status", "temp", "profile", "rules"] where sample.get(key) == nil {
+            return .failure(GuardString.surgeReadFailed.message)
+        }
+        guard stableStatus(sample.get("status")) != nil else {
+            return .failure(LocalizedMessage("Surge 当前未处于 Rule 模式，或开启了 MITM / 脚本 / 重写，拒绝热更新。", "Surge is not in Rule mode or has MITM, scripting, or rewrite enabled; hot reload refused."))
+        }
+        let evaluated = diagnoseSnapshot(sample, requirements)
+        guard evaluated.diagnosis.isStructurallyValid, let profile = evaluated.profile else {
+            let reasonTitle = ProtectionReason.title(evaluated.diagnosis.reasonCode)
+            return .failure(LocalizedMessage("Surge 配置不满足 Guard 安全契约（\(reasonTitle)），拒绝热更新。", "Surge does not satisfy the Guard security contract (\(reasonTitle)); hot reload refused."))
+        }
+        return .success((SurgeContract.reviewDigest(profile), SurgeContract.sectionSummary(profile)))
     }
 }

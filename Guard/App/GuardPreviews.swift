@@ -6,6 +6,7 @@ struct GuardMenuCanvas: NSViewRepresentable {
     let state: GuardUIState
     var processCount = 2
     var recentlyRecovered = false
+    var desktopUpdateSeconds = 0
     var light = false
 
     func makeNSView(context: Context) -> GuardMenuPanel {
@@ -20,6 +21,8 @@ struct GuardMenuCanvas: NSViewRepresentable {
         )
         snapshot.recentlyRecovered = recentlyRecovered
         snapshot.recentInterruptions = recentlyRecovered ? 1 : 0
+        snapshot.desktopUpdateActive = desktopUpdateSeconds > 0 && state == .verified
+        snapshot.desktopUpdateRemainingSeconds = desktopUpdateSeconds
         panel.update(snapshot, processCount: processCount, port: 6154, preview: true, startupGrace: true)
         return panel
     }
@@ -84,11 +87,20 @@ enum GuardPreviewScenarios {
     static func mainBlocked() -> some View {
         GuardMainWindowCanvas { $0.lock() }.frame(width: 1060, height: 840).preferredColorScheme(.dark)
     }
+    static func mainHotReloadReady() -> some View {
+        GuardMainWindowCanvas { $0.showHotReloadReady() }.frame(width: 1060, height: 840).preferredColorScheme(.dark)
+    }
+    static func mainDesktopUpdateWindow() -> some View {
+        GuardMainWindowCanvas { $0.showDesktopUpdateWindow() }.frame(width: 1060, height: 840).preferredColorScheme(.dark)
+    }
     static func mainLight() -> some View {
         GuardMainWindowCanvas(light: true) { $0.enable() }.frame(width: 1060, height: 840).preferredColorScheme(.light)
     }
     static func menuProtected() -> some View {
         GuardMenuCanvas(state: .verified, processCount: 2).frame(width: 380, height: 382).preferredColorScheme(.dark)
+    }
+    static func menuDesktopUpdateWindow() -> some View {
+        GuardMenuCanvas(state: .verified, processCount: 2, desktopUpdateSeconds: 842).frame(width: 380, height: 382).preferredColorScheme(.dark)
     }
     static func menuIdle() -> some View {
         GuardMenuCanvas(state: .verified, processCount: 0).frame(width: 380, height: 382).preferredColorScheme(.dark)
@@ -117,8 +129,11 @@ enum GuardPreviewScenarios {
 #Preview("Main window · Idle without clients") { GuardPreviewScenarios.mainIdle() }
 #Preview("Main window · Paused checks") { GuardPreviewScenarios.mainPaused() }
 #Preview("Main window · Blocked connections") { GuardPreviewScenarios.mainBlocked() }
+#Preview("Main window · Hot reload ready") { GuardPreviewScenarios.mainHotReloadReady() }
+#Preview("Main window · Claude update window") { GuardPreviewScenarios.mainDesktopUpdateWindow() }
 #Preview("Main window · Light appearance") { GuardPreviewScenarios.mainLight() }
 #Preview("Menu bar · Protected ready") { GuardPreviewScenarios.menuProtected() }
+#Preview("Menu bar · Claude update window") { GuardPreviewScenarios.menuDesktopUpdateWindow() }
 #Preview("Menu bar · Idle without clients") { GuardPreviewScenarios.menuIdle() }
 #Preview("Menu bar · Checking startup") { GuardPreviewScenarios.menuChecking() }
 #Preview("Menu bar · Paused checks") { GuardPreviewScenarios.menuPaused() }

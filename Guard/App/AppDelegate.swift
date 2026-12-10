@@ -25,7 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
     var heroCard = GuardCard()
     var routeStrip = GuardRouteStripView()
     var primaryButton = NSButton()
+    var hotReloadButton = NSButton()
     var launchButton = NSButton()
+    var updateBannerCard = GuardCard()
+    var updateBannerLabel = NSTextField(wrappingLabelWithString: "")
+    var updateBannerActionButton = NSButton()
     private var launchingClaude = false
     var launchFeedback = NSTextField(wrappingLabelWithString: "")
     var metrics: [GuardMetric] = []
@@ -172,7 +176,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
             symbol = "pause.circle.fill"
         case .blocked:
             title = L10n.text("已识别连接已阻断", "Recognized connections are blocked")
-            subtitle = L10n.text("当前未发放连接许可。确认 Surge 入口与策略后再恢复检查。", "Connection permission is withheld. Verify Surge ingress and policy before resuming.")
+            subtitle = snapshot.hotReloadAvailable
+                ? L10n.text("Surge 配置摘要已变更且仍满足安全契约；过滤器持续保持阻断，审阅并热更新绑定即可恢复。",
+                            "Surge profile digest changed while the security contract still holds. Review and hot-reload without disabling protection.")
+                : L10n.text("当前未发放连接许可。确认 Surge 入口与策略后再恢复检查。", "Connection permission is withheld. Verify Surge ingress and policy before resuming.")
             symbol = "hand.raised.fill"
         case .disabled:
             title = L10n.text("系统保护尚未开启", "System protection is not enabled")
@@ -196,8 +203,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
         menuPanel?.update(snapshot, processCount: model.rows.count, port: model.config.proxy?.port, preview: model.isPreview, startupGrace: startupGrace)
 
         let canLaunch = !launchingClaude && ProtectedDesktopLaunch.ready(snapshot)
+        launchButton.isHidden = snapshot.hotReloadAvailable
         launchButton.isEnabled = canLaunch; launchButton.title = ProtectedDesktopLaunch.title
         menuPanel?.launchButton.isEnabled = canLaunch
+
+        hotReloadButton.isHidden = !snapshot.hotReloadAvailable
+        hotReloadButton.isEnabled = snapshot.canHotReload
+        hotReloadButton.title = L10n.text("审阅并热更新…", "Review & Hot Reload…")
+
+        if snapshot.desktopUpdateActive {
+            let countdown = GuardUISnapshot.formattedCountdown(snapshot.desktopUpdateRemainingSeconds)
+            updateBannerCard.isHidden = false
+            updateBannerCard.accent = GuardTheme.amber
+            updateBannerLabel.stringValue = L10n.text(
+                "Claude Desktop 自更新窗口已开启 · 剩余 \(countdown) · 仅限官方 Claude Desktop 使用已验证 Surge 代理或官方下载域更新，结束或异常时立即撤销。",
+                "Claude Desktop self-update window open · \(countdown) left · Official Claude Desktop only via verified Surge proxy or official download hosts; revokes immediately on close or drift."
+            )
+            updateBannerActionButton.title = L10n.text("结束更新窗口", "End update window")
+            updateBannerActionButton.action = #selector(toggleDesktopUpdateWindow)
+            updateBannerActionButton.isEnabled = !snapshot.pending
+        } else if snapshot.desktopVersionUpdated {
+            updateBannerCard.isHidden = false
+            updateBannerCard.accent = GuardTheme.sage
+            updateBannerLabel.stringValue = L10n.text(
+                "检测到 Claude Desktop 已完成更新，自更新窗口已自动关闭。若更新器已重开 Claude，请点击右侧以受保护模式重启。",
+                "Claude Desktop update detected and self-update window auto-closed. Relaunch Claude protected if the updater reopened it."
+            )
+            updateBannerActionButton.title = L10n.text("受保护重启 Claude", "Relaunch protected")
+            updateBannerActionButton.action = #selector(relaunchProtectedClaudeAfterUpdate)
+            updateBannerActionButton.isEnabled = canLaunch
+        } else {
+            updateBannerCard.isHidden = true
+        }
 
         let resumeTitle = snapshot.configured == true ? L10n.text("恢复连接检查…", "Resume checks…") : GuardString.enable.text
         if !snapshot.monitoring && snapshot.configured == true {
@@ -228,6 +265,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
             settings.enableButton.title = snapshot.state == .verified ? L10n.text("保护已启用", "Protection enabled") : resumeTitle
             settings.enableButton.isEnabled = snapshot.canEnable
             settings.disableButton.isEnabled = !snapshot.pending && snapshot.configured == true
+            settings.hotReloadButton.title = L10n.text("热更新绑定…", "Hot Reload Binding…")
+            settings.hotReloadButton.isEnabled = snapshot.canHotReload
+            if snapshot.desktopUpdateActive {
+                let countdown = GuardUISnapshot.formattedCountdown(snapshot.desktopUpdateRemainingSeconds)
+                settings.desktopUpdateButton.title = L10n.text("结束自更新 (\(countdown))", "End Update (\(countdown))")
+                settings.desktopUpdateButton.isEnabled = !snapshot.pending
+            } else {
+                settings.desktopUpdateButton.title = L10n.text("允许 Claude 自更新 (15m)", "Allow Claude Update (15m)")
+                settings.desktopUpdateButton.isEnabled = snapshot.canStartDesktopUpdate
+            }
             settings.checkButton.title = snapshot.state == .paused ? L10n.text("刷新过滤器状态", "Refresh filter status") : L10n.text("重新检查", "Recheck")
             settings.checkButton.isEnabled = !snapshot.pending
             settings.reasonLabel.stringValue = snapshot.displayedReason.isEmpty ? model.state : snapshot.displayedReason

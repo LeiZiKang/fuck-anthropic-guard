@@ -20,6 +20,7 @@ common=(
   "$root/Sources/FilterProtocol.swift"
   "$root/Sources/RouteRequirements.swift"
   "$root/Sources/PolicyEvidence.swift"
+  "$root/Sources/ControlledHotReload.swift"
   "$root/Sources/ProcessAncestry.swift"
   "$root/Guard/Shared/ProcessIdentity.swift"
   "$root/Guard/Shared/ProbeModel.swift"
@@ -30,6 +31,7 @@ ui_sources=(
   "$root/Guard/App/GuardTheme.swift"
   "$root/Guard/App/GuardLoginItem.swift"
   "$root/Guard/App/EndpointSettingsEditor.swift"
+  "$root/Guard/App/HotReloadReviewSheet.swift"
   "$root/Guard/App/WatcherModel.swift"
   "$root/Guard/App/GuardMenuPanel.swift"
   "$root/Guard/App/GuardEventDetailPopover.swift"
@@ -54,6 +56,7 @@ else
     "$root/Sources/ProcessInventory.swift"
     "$root/Sources/LocalSurgeAuditor.swift"
     "$root/Sources/FilterController.swift"
+    "$root/Sources/FilterHotReload.swift"
     "$root/Sources/FilterSystemExtension.swift"
     "$root/Sources/ProxyTransportConfiguration.swift"
     "$root/Guard/App/GuardProbe.swift"
@@ -86,7 +89,7 @@ for arch in $archs; do
   nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -framework AppKit ${definition[@]+"${definition[@]}"} ${bridge[@]+"${bridge[@]}"} "${common[@]}" ${sources[@]+"${sources[@]}"} "${test_sources[@]}" "${ui_sources[@]}" -o "$out/$arch/$binary"
   bins+=("$out/$arch/$binary")
   if [[ "$mode" == host ]]; then
-    nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -module-name ClaudeConnectionFilter -framework NetworkExtension -framework Security -import-objc-header "$root/NetworkFilter/Sources/AuditToken.h" "$out/$arch/AuditToken.o" -lbsm "${common[@]}" "$root/Guard/Shared/RuntimeIdentity.swift" "$root/NetworkFilter/Sources/FilterSourceIdentifier.swift" "$root/NetworkFilter/Sources/main.swift" -o "$out/$arch/ClaudeConnectionFilter"
+    nice -n 10 xcrun swiftc "${optimization[@]}" -swift-version 5 -file-prefix-map "$root"=WatcherSource -debug-prefix-map "$root"=WatcherSource -target "$arch-apple-macosx14.0" -sdk "$sdk" -module-cache-path "$out/cache" -module-name ClaudeConnectionFilter -framework NetworkExtension -framework Security -import-objc-header "$root/NetworkFilter/Sources/AuditToken.h" "$out/$arch/AuditToken.o" -lbsm "${common[@]}" "$root/Guard/Shared/RuntimeIdentity.swift" "$root/NetworkFilter/Sources/FilterSourceIdentifier.swift" "$root/NetworkFilter/Sources/FilterControlHandler.swift" "$root/NetworkFilter/Sources/main.swift" -o "$out/$arch/ClaudeConnectionFilter"
     filterbins+=("$out/$arch/ClaudeConnectionFilter")
   fi
 done

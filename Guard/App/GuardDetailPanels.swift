@@ -157,6 +157,8 @@ final class GuardSettingsDiagnosticsView: NSView {
     let checkButton = NSButton()
     let enableButton = NSButton()
     let disableButton = NSButton()
+    let hotReloadButton = NSButton()
+    let desktopUpdateButton = NSButton()
     let loginToggle = NSButton()
     let loginSettingsButton = NSButton()
     let loginStatusLabel = NSTextField(wrappingLabelWithString: "")
@@ -171,6 +173,8 @@ final class GuardSettingsDiagnosticsView: NSView {
          onRecheck: Selector,
          onEnable: Selector,
          onDisable: Selector,
+         onHotReload: Selector,
+         onToggleDesktopUpdate: Selector,
          onLoginToggle: Selector,
          onOpenLoginSettings: Selector,
          isPreview: Bool) {
@@ -184,11 +188,15 @@ final class GuardSettingsDiagnosticsView: NSView {
         Self.styleButton(checkButton, title: L10n.text("重新检查", "Recheck"), symbol: "arrow.clockwise", target: target, action: onRecheck)
         Self.styleButton(enableButton, title: "", symbol: "checkmark.shield", target: target, action: onEnable)
         Self.styleButton(disableButton, title: GuardString.disable.text, symbol: "xmark.shield", target: target, action: onDisable)
+        Self.styleButton(hotReloadButton, title: L10n.text("热更新绑定…", "Hot Reload Binding…"), symbol: "arrow.triangle.2.circlepath", target: target, action: onHotReload)
+        Self.styleButton(desktopUpdateButton, title: L10n.text("允许 Claude 自更新 (15m)", "Allow Claude Update (15m)"), symbol: "arrow.down.app", target: target, action: onToggleDesktopUpdate)
 
         let row1 = NSStackView(views: [configureButton, checkButton])
         row1.orientation = .horizontal; row1.spacing = 8; row1.distribution = .fillEqually
         let row2 = NSStackView(views: [enableButton, disableButton])
         row2.orientation = .horizontal; row2.spacing = 8; row2.distribution = .fillEqually
+        let row3 = NSStackView(views: [hotReloadButton, desktopUpdateButton])
+        row3.orientation = .horizontal; row3.spacing = 8; row3.distribution = .fillEqually
         let divider = NSBox(); divider.boxType = .separator
 
         loginToggle.setButtonType(.switch)
@@ -213,8 +221,8 @@ final class GuardSettingsDiagnosticsView: NSView {
                       "Starts Guard only, never Claude or Surge. Connections stay blocked until route checks pass."),
             size: 11, muted: true
         )
-        GuardNetworkArchitectureView.embedStack([controlsTitle, row1, row2, divider, loginRow, loginStatusLabel, loginHelp], in: leftCard, spacing: 9)
-        for full in [row1, row2, loginRow] { full.widthAnchor.constraint(equalTo: divider.widthAnchor).isActive = true }
+        GuardNetworkArchitectureView.embedStack([controlsTitle, row1, row2, row3, divider, loginRow, loginStatusLabel, loginHelp], in: leftCard, spacing: 9)
+        for full in [row1, row2, row3, loginRow] { full.widthAnchor.constraint(equalTo: divider.widthAnchor).isActive = true }
 
         let rightCard = GuardCard()
         rightCard.useRecessedFill = true
