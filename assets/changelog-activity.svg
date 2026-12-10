@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="248" viewBox="0 0 840 248" role="img" aria-label="fuck-anthropic-guard update cadence: 49 commits across 9 active days">
+  <defs>
+    <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b392ff"/>
+      <stop offset="100%" stop-color="#6b52ff"/>
+    </linearGradient>
+    <linearGradient id="bgGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#141322"/>
+      <stop offset="50%" stop-color="#0f0f19"/>
+      <stop offset="100%" stop-color="#131220"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="839" height="247" rx="14" fill="url(#bgGlow)" stroke="#26253a"/>
+  <text x="24" y="30" fill="#f4f3fa" font-size="14" font-weight="650" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Update Cadence</text>
+  <text x="24" y="47" fill="#8e8ca8" font-size="11.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Daily commits (bars) &amp; cumulative progress (line) · 2026-11-11 → 2026-12-10</text>
+  <text x="816" y="30" text-anchor="end" fill="#d8ceff" font-size="12" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">49 commits · 9 active days</text>
+  <text x="816" y="47" text-anchor="end" fill="#7c7a96" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">latest 2026-12-10</text>
+  <line x1="46" y1="206.0" x2="814" y2="206.0" stroke="#232234" stroke-dasharray="" stroke-width="1"/>
+  <text x="36" y="210" text-anchor="end" fill="#6f6d88" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">0</text>
+  <line x1="46" y1="137.0" x2="814" y2="137.0" stroke="#232234" stroke-dasharray="3 4" stroke-width="1"/>
+  <text x="36" y="141" text-anchor="end" fill="#6f6d88" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">4</text>
+  <line x1="46" y1="68.0" x2="814" y2="68.0" stroke="#232234" stroke-dasharray="3 4" stroke-width="1"/>
+  <text x="36" y="72" text-anchor="end" fill="#6f6d88" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">8</text>
+  <polyline fill="none" stroke="#8b74ff" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="58.8,107.4 84.4,107.4 110.0,107.4 135.6,107.4 161.2,107.4 186.8,107.4 212.4,107.4 238.0,107.4 263.6,107.4 289.2,107.4 314.8,107.4 340.4,107.4 366.0,107.4 391.6,107.4 417.2,107.4 442.8,107.4 468.4,107.4 494.0,107.4 519.6,107.4 545.2,107.4 570.8,107.4 596.4,107.4 622.0,107.4 647.6,107.4 673.2,107.4 698.8,107.4 724.4,93.3 750.0,70.8 775.6,70.8 801.2,68.0"/>
+  <rect x="51.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="58.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">11-11</text>
+  <rect x="77.5" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="103.1" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="128.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="154.3" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="179.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="186.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">11-16</text>
+  <rect x="205.5" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="231.1" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="256.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="282.3" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="307.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="314.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">11-21</text>
+  <rect x="333.5" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="359.1" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="384.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="410.3" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="435.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="442.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">11-26</text>
+  <rect x="461.5" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="487.1" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="512.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="538.3" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="563.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="570.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">12-01</text>
+  <rect x="589.5" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="615.1" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="640.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="666.3" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="691.9" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <text x="698.8" y="232" text-anchor="middle" fill="#66647e" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">12-06</text>
+  <rect x="717.5" y="119.8" width="13.8" height="86.3" rx="4" fill="url(#barGrad)"/>
+  <text x="724.4" y="113.8" text-anchor="middle" fill="#e4dcff" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">5</text>
+  <text x="724.4" y="232" text-anchor="middle" fill="#b8b4d2" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">12-07</text>
+  <rect x="743.1" y="68.0" width="13.8" height="138.0" rx="4" fill="url(#barGrad)"/>
+  <text x="750.0" y="62.0" text-anchor="middle" fill="#e4dcff" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">8</text>
+  <text x="750.0" y="232" text-anchor="middle" fill="#b8b4d2" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">12-08</text>
+  <circle cx="750.0" cy="70.8" r="4" fill="#0d0e16" stroke="#c4b5fd" stroke-width="2"/>
+  <rect x="768.7" y="204.0" width="13.8" height="2.0" rx="4" fill="#1c1c2a"/>
+  <rect x="794.3" y="188.8" width="13.8" height="17.3" rx="4" fill="url(#barGrad)"/>
+  <text x="801.2" y="182.8" text-anchor="middle" fill="#e4dcff" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1</text>
+  <text x="801.2" y="232" text-anchor="middle" fill="#b8b4d2" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">12-10</text>
+</svg>

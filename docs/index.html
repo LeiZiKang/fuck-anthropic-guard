@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>fuck-anthropic guard — Local Traffic Gate for Claude Desktop &amp; CLI</title>
+  <meta name="description" content="Native macOS Network System Extension, Menu Bar & Dock traffic gate that keeps recognized Claude Desktop and Claude Code traffic pinned to a verified local Surge port. Zero relay, local-only, MIT open source." />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <meta property="og:title" content="fuck-anthropic guard — Local Traffic Gate for Claude Desktop &amp; CLI" />
+  <meta property="og:description" content="Native macOS Network System Extension, Menu Bar & Dock traffic gate that keeps recognized Claude Desktop and Claude Code traffic pinned to a verified local Surge port." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://leizikang.github.io/fuck-anthropic-guard/" />
+  <meta property="og:image" content="https://leizikang.github.io/fuck-anthropic-guard/images/preview-en.png" />
+  <style>
+    :root {
+      --bg: #161615;
+      --bg-elev: #1e1e1c;
+      --bg-soft: #252522;
+      --bg-code: #121211;
+      --border: #2e2e29;
+      --border-strong: #3d3d36;
+      --fg: #f3f1ea;
+      --fg-muted: #a4a095;
+      --fg-subtle: #78756b;
+      --accent: #d97757;
+      --accent-soft: rgba(217, 119, 87, 0.14);
+      --green: #58b976;
+      --green-soft: rgba(88, 185, 118, 0.14);
+      --green-border: rgba(88, 185, 118, 0.38);
+      --blue: #5ea0f2;
+      --blue-soft: rgba(94, 160, 242, 0.14);
+      --blue-border: rgba(94, 160, 242, 0.38);
+      --amber: #e2b144;
+      --amber-soft: rgba(226, 177, 68, 0.15);
+      --amber-border: rgba(226, 177, 68, 0.4);
+      --red: #e06558;
+      --red-soft: rgba(224, 101, 88, 0.14);
+      --red-border: rgba(224, 101, 88, 0.4);
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-serif: "New York", "Iowan Old Style", Georgia, "Songti SC", "STSong", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f1ea;
+      --bg-elev: #fbf9f4;
+      --bg-soft: #ede8dc;
+      --bg-code: #f0ece1;
+      --border: #dcd6c7;
+      --border-strong: #c8c0ad;
+      --fg: #1d1c19;
+      --fg-muted: #5d5950;
+      --fg-subtle: #827d72;
+      --accent: #c45d3c;
+      --accent-soft: rgba(196, 93, 60, 0.12);
+      --green: #257942;
+      --green-soft: rgba(37, 121, 66, 0.11);
+      --green-border: rgba(37, 121, 66, 0.34);
+      --blue: #2962b0;
+      --blue-soft: rgba(41, 98, 176, 0.11);
+      --blue-border: rgba(41, 98, 176, 0.34);
+      --amber: #9e6b10;
+      --amber-soft: rgba(158, 107, 16, 0.12);
+      --amber-border: rgba(158, 107, 16, 0.36);
+      --red: #b93d33;
+      --red-soft: rgba(185, 61, 51, 0.11);
+      --red-border: rgba(185, 61, 51, 0.35);
+      --shadow: 0 18px 44px rgba(38, 33, 24, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    code, pre { font-family: var(--font-mono); }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header / Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 84%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 62px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-serif);
+      font-size: 1.08rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+    }
+    .version-chip {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--fg-muted);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.88rem;
+      color: var(--fg-muted);
+    }
+    .nav-links a:hover { color: var(--fg); }
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg);
+      font-size: 0.8rem;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .pill-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-soft);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 58px 0 36px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-bottom: 20px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+    }
+    h1 {
+      margin: 0 auto 16px;
+      max-width: 820px;
+      font-family: var(--font-serif);
+      font-size: clamp(2.15rem, 4.6vw, 3.3rem);
+      font-weight: 600;
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    .hero-sub {
+      margin: 0 auto 28px;
+      max-width: 680px;
+      font-size: 1.05rem;
+      color: var(--fg-muted);
+      line-height: 1.65;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-soft);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fffaf5;
+    }
+    .btn-primary:hover {
+      background: color-mix(in srgb, var(--accent) 88%, #000);
+      border-color: transparent;
+    }
+    .honesty-strip {
+      display: inline-block;
+      max-width: 780px;
+      margin: 6px auto 34px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-soft);
+      color: var(--fg);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .honesty-strip strong { color: var(--amber); }
+
+    .hero-frame {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .hero-frame img {
+      width: 100%;
+      border-radius: 11px;
+    }
+    .frame-caption {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--fg-subtle);
+      text-align: center;
+    }
+
+    /* Sections */
+    section {
+      padding: 56px 0;
+      border-top: 1px solid var(--border);
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    h2 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.6rem, 3vw, 2.15rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .section-desc {
+      margin: 8px 0 0;
+      max-width: 650px;
+      color: var(--fg-muted);
+      font-size: 0.96rem;
+    }
+
+    /* Simulator */
+    .sim-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .sim-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    .sim-tab:hover { background: var(--bg-soft); }
+    .sim-tab[aria-selected="true"] {
+      border-color: var(--tab-color, var(--accent));
+      background: var(--tab-soft, var(--accent-soft));
+    }
+    .sim-tab-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .sim-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .sim-tab-sub {
+      font-size: 0.74rem;
+      color: var(--fg-muted);
+      line-height: 1.3;
+    }
+
+    .sim-card {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .sim-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sim-identity {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .dock-preview {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+    .dock-preview img {
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .dock-badge {
+      position: absolute;
+      right: -4px;
+      bottom: -4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 2px solid var(--bg-elev);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .sim-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .sim-title {
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .sim-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+      color: var(--fg-muted);
+    }
+    .menubar-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--fg-muted);
+    }
+
+    .pipeline-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 18px 0;
+      padding: 12px 15px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+    .pipeline-nodes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .pipe-node {
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+    }
+    .pipe-arrow { color: var(--fg-subtle); }
+    .pipe-sync { color: var(--fg-subtle); font-size: 0.76rem; }
+
+    .journal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    .journal-table th {
+      text-align: left;
+      font-weight: 500;
+      color: var(--fg-subtle);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .journal-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .journal-table tr:last-child td { border-bottom: none; }
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .verdict-allow {
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+    }
+    .verdict-deny {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+    }
+    .sim-footnote {
+      margin-top: 12px;
+      font-size: 0.76rem;
+      color: var(--fg-subtle);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Gallery */
+    .gallery-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .gallery-tab {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg-muted);
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .gallery-tab[aria-selected="true"] {
+      color: var(--fg);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .gallery-stage {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .gallery-dual {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+      justify-items: center;
+      padding: 8px;
+    }
+    .gallery-dual img {
+      max-width: 360px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .gallery-single img {
+      width: 100%;
+      border-radius: 11px;
+    }
+    .gallery-caption {
+      margin-top: 12px;
+      font-size: 0.84rem;
+      color: var(--fg-muted);
+      text-align: center;
+    }
+
+    /* Feature & Architecture Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .card {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 20px;
+    }
+    .card-num {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      font-weight: 600;
+    }
+    .card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--fg-muted);
+    }
+    .card ul {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: var(--fg-muted);
+      font-size: 0.9rem;
+    }
+    .card li { margin-bottom: 7px; }
+    .card li strong { color: var(--fg); }
+
+    /* Arch Flow Banner */
+    .arch-banner {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .arch-step {
+      position: relative;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      padding: 14px;
+    }
+    .arch-step-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--fg-subtle);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .arch-step-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+    }
+    .arch-step-desc {
+      font-size: 0.8rem;
+      color: var(--fg-muted);
+    }
+
+    /* Code Copy Blocks */
+    .code-box {
+      position: relative;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      padding: 14px 84px 14px 16px;
+      margin-top: 12px;
+      overflow-x: auto;
+    }
+    .code-box pre {
+      margin: 0;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--fg);
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--fg-muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--fg); border-color: var(--border-strong); }
+    .copy-btn.copied { color: var(--green); border-color: var(--green-border); }
+
+    /* Cadence Chart */
+    .chart-card {
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .chart-stats {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--fg-muted);
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .chart-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-code);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      box-shadow: var(--shadow);
+      transform: translate(-50%, -115%);
+      transition: opacity 0.12s ease;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    /* Changelog Timeline */
+    .release-list {
+      display: grid;
+      gap: 12px;
+    }
+    .release-item {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      padding: 18px 20px;
+    }
+    .release-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .release-tag {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .release-tag:hover { text-decoration: underline; }
+    .release-date {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--fg-subtle);
+    }
+    .release-item p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--fg-muted);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--fg-subtle);
+      font-size: 0.84rem;
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .footer-links a:hover { color: var(--fg); }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .sim-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .arch-banner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .sim-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .arch-banner { grid-template-columns: 1fr; }
+      .gallery-dual { grid-template-columns: 1fr; }
+      .journal-table th:nth-child(4),
+      .journal-table td:nth-child(4) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <img src="./icon.png" alt="fuck-anthropic guard icon" />
+        <span>fuck-anthropic guard</span>
+        <span class="version-chip">v0.5.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#simulator" data-i18n="nav.simulator">Simulator</a>
+        <a href="#showcase" data-i18n="nav.showcase">Showcase</a>
+        <a href="#architecture" data-i18n="nav.architecture">How It Works</a>
+        <a href="#install" data-i18n="nav.install">Install</a>
+        <a href="#security" data-i18n="nav.security">Security</a>
+        <a href="#changelog" data-i18n="nav.changelog">Changelog</a>
+      </nav>
+      <div class="nav-controls">
+        <button class="pill-btn" id="themeToggle" type="button" aria-label="Toggle theme">
+          <span id="themeIcon">◐</span>
+          <span id="themeLabel">Paper</span>
+        </button>
+        <button class="pill-btn" id="langToggle" type="button" aria-label="Switch language">
+          <span id="langLabel">中文</span>
+        </button>
+        <a class="pill-btn" href="https://github.com/LeiZiKang/fuck-anthropic-guard" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <div class="container hero">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span data-i18n="hero.eyebrow">macOS 14+ · Universal 2 · MIT Open Source · Zero Relay</span>
+      </div>
+      <h1 data-i18n="hero.title">A local traffic gate for Claude Desktop &amp; CLI.</h1>
+      <p class="hero-sub" data-i18n="hero.subtitle">
+        A native macOS Network System Extension, Menu Bar &amp; Dock guard that keeps Claude Desktop and Claude Code traffic pinned to your verified local Surge port — and blocks leaks without touching any other app.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#install" data-i18n="hero.ctaInstall">Install via Homebrew</a>
+        <a class="btn" href="https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest" target="_blank" rel="noopener" data-i18n="hero.ctaRelease">Download v0.5.0 ZIP ↗</a>
+        <a class="btn" id="guideLink" href="./UserGuide.html" data-i18n="hero.ctaGuide">Setup &amp; Upgrade Guide</a>
+      </div>
+      <div class="honesty-strip" data-i18n-html="hero.honesty">
+        <strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MIT project — not affiliated with Anthropic or Surge.
+      </div>
+
+      <div class="hero-frame">
+        <img id="heroImage" src="./images/preview-en.png" alt="Guard dashboard preview" />
+      </div>
+      <p class="frame-caption" data-i18n="hero.caption">
+        Rendered from the compile-time isolated offline Preview target — sample records, not live packet capture. Switch Charcoal / Paper above to inspect both macOS themes.
+      </p>
+    </div>
+
+    <!-- Interactive 6-State Simulator -->
+    <section id="simulator">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="sim.kicker">Interactive State Machine</div>
+            <h2 data-i18n="sim.title">One State Source Across Window, Menu Bar &amp; Dock</h2>
+            <p class="section-desc" data-i18n="sim.desc">
+              Click through all 6 <code>GuardMenuIndicator</code> states below. Green lights up only when route proof and live filter XPC sync are fresh with active recognized Claude clients.
+            </p>
+          </div>
+        </div>
+
+        <div class="sim-tabs" role="tablist" aria-label="Guard indicator states" id="simTabs"></div>
+
+        <div class="sim-card" role="tabpanel">
+          <div class="sim-header">
+            <div class="sim-identity">
+              <div class="dock-preview">
+                <img src="./icon.png" alt="Guard Dock Icon" />
+                <span class="dock-badge" id="simDockBadge">✓</span>
+              </div>
+              <div>
+                <div class="sim-title-row">
+                  <h3 class="sim-title" id="simHeadline">Connection protection is ready</h3>
+                  <span class="status-pill" id="simStatusPill">Protected · Claude is running</span>
+                </div>
+                <p class="sim-subtitle" id="simSubtitle"></p>
+              </div>
+            </div>
+            <div class="menubar-chip">
+              <span class="sim-dot" id="simMenuDot"></span>
+              <span id="simMenuText">Menu Bar: Protected</span>
+            </div>
+          </div>
+
+          <div class="pipeline-strip">
+            <div class="pipeline-nodes">
+              <span class="pipe-node" id="pipeClient">Claude Desktop / Code</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-node" id="pipeFilter">Guard Filter</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-node" id="pipePort">127.0.0.1:6154</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-node" id="pipePolicy">CLAUDE-LOCKED (Hysteria2)</span>
+            </div>
+            <span class="pipe-sync" id="pipeSync">XPC Lease · 6s · Fresh</span>
+          </div>
+
+          <table class="journal-table" aria-label="Simulated connection verdicts">
+            <thead>
+              <tr>
+                <th data-i18n="sim.colVerdict">Verdict</th>
+                <th data-i18n="sim.colClient">Client</th>
+                <th data-i18n="sim.colDest">Destination</th>
+                <th data-i18n="sim.colProto">Proto</th>
+                <th data-i18n="sim.colReason">Reason &amp; Trigger</th>
+              </tr>
+            </thead>
+            <tbody id="simJournalBody"></tbody>
+          </table>
+
+          <div class="sim-footnote">
+            <span data-i18n="sim.sampleNote">Interactive web simulation — sample records illustrating Guard's fail-closed filter verdicts.</span>
+            <span id="simLeaseNote"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Showcase -->
+    <section id="showcase">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="showcase.kicker">Offline Preview Captures</div>
+            <h2 data-i18n="showcase.title">Editorial macOS UI, Built for Auditability</h2>
+            <p class="section-desc" data-i18n="showcase.desc">
+              Every screenshot below comes from Guard's offline Preview target and automatically follows the page's EN / 中文 language switch.
+            </p>
+          </div>
+        </div>
+
+        <div class="gallery-tabs" role="tablist" id="galleryTabs"></div>
+        <div class="gallery-stage">
+          <div id="galleryContent"></div>
+          <p class="gallery-caption" id="galleryCaption"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="arch.kicker">Network-Layer Protection</div>
+            <h2 data-i18n="arch.title">How Guard Enforces a Verified Local Route</h2>
+            <p class="section-desc" data-i18n="arch.desc">
+              Guard never acts as a proxy or edits Surge profiles. A user-space auditor continuously verifies Surge invariants and issues 6-second sequenced permits to a kernel-attributed Network System Extension.
+            </p>
+          </div>
+          <a class="pill-btn" href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener" data-i18n="arch.readMore">Full Architecture ↗</a>
+        </div>
+
+        <div class="arch-banner">
+          <div class="arch-step">
+            <div class="arch-step-label">01 · Attribution</div>
+            <div class="arch-step-title" data-i18n="arch.s1t">Recognized Clients</div>
+            <div class="arch-step-desc" data-i18n="arch.s1d">Anthropic Team ID <code>Q6L2SF6YDW</code> + traceable same-user descendants via BSM <code>audit_token_t</code>.</div>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-label">02 · Interception</div>
+            <div class="arch-step-title" data-i18n="arch.s2t">NEFilterDataProvider</div>
+            <div class="arch-step-desc" data-i18n="arch.s2d">Loopback (<code>127.0.0.0/8</code>, <code>::1/128</code>) + outbound flow filter drops direct IPs, UDP/QUIC &amp; wrong ports.</div>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-label">03 · Permit Gate</div>
+            <div class="arch-step-title" data-i18n="arch.s3t">6s Sequenced XPC</div>
+            <div class="arch-step-desc" data-i18n="arch.s3d">Code-signed Mach XPC leases bound to boot/session &amp; monotonic sequence numbers prevent stale overrides.</div>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-label">04 · Forwarder</div>
+            <div class="arch-step-title" data-i18n="arch.s4t">Dedicated Surge Port</div>
+            <div class="arch-step-desc" data-i18n="arch.s4d">Read-only audited <code>127.0.0.1:&lt;port&gt;</code> with first <code>IN-PORT</code> rule pinned to Hysteria2 (zero <code>DIRECT</code>).</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-num">01</span>
+            <h3 data-i18n="arch.c1t">Cryptographic Attribution &amp; Safe Reclamation</h3>
+            <p data-i18n="arch.c1d">Uncached SecCode checks run asynchronously off the serial lease queue with bounded tickets and single-flow duplicate cancellation. Retired audit-token generations are evicted only after dual-corroborated <code>ESRCH</code> liveness checks.</p>
+          </article>
+          <article class="card">
+            <span class="card-num">02</span>
+            <h3 data-i18n="arch.c2t">Rolling Dual-Snapshot Surge Auditing</h3>
+            <p data-i18n="arch.c2d">Verifies Surge's code signature, kernel socket listener ownership (<code>proc_pidinfo</code>), <code>Rule</code> mode, disabled MITM/scripting/rewrite/temp rules, first <code>IN-PORT</code> Hysteria2 pin, and consented <code>api.ipify.org</code> egress probes.</p>
+          </article>
+          <article class="card">
+            <span class="card-num">03</span>
+            <h3 data-i18n="arch.c3t">Immediate Mid-Stream Drift Revocation</h3>
+            <p data-i18n="arch.c3d">Allowed sockets use periodic data-verdict windows rather than permanent one-shot allows. When permits expire, Surge exits, paths change (<code>NWPathMonitor</code> / <code>SCDynamicStore</code>), or you pause checks, both new and active flows drop.</p>
+          </article>
+          <article class="card">
+            <span class="card-num">04</span>
+            <h3 data-i18n="arch.c4t">Protected Launch &amp; Opt-In Login Item</h3>
+            <p data-i18n="arch.c4d">One-click <strong>Start Claude protected</strong> checks `/Applications/Claude.app` signature and Surge ingress before injecting proxy flags; opt-in <code>SMAppService</code> login startup launches Guard fail-closed until verification passes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="install.kicker">macOS 14+ · Signed &amp; Apple Notarized</div>
+            <h2 data-i18n="install.title">Install &amp; Quick Start</h2>
+            <p class="section-desc" data-i18n="install.desc">
+              Distributed as a Developer ID-signed, Apple-notarized Universal 2 app (<code>arm64</code> + <code>x86_64</code>). Installing the app never activates network filtering automatically — protection is strictly opt-in.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <span class="card-num" data-i18n="install.rec">RECOMMENDED</span>
+            <h3 data-i18n="install.brewTitle">Homebrew Cask</h3>
+            <p data-i18n="install.brewDesc">Install or upgrade from <code>LeiZiKang/homebrew-tap</code> with exact SHA-256 verification:</p>
+            <div class="code-box">
+              <button class="copy-btn" data-copy="brew install --cask leizikang/tap/fuck-anthropic-guard" data-i18n="common.copy">Copy</button>
+              <pre><code>brew install --cask leizikang/tap/fuck-anthropic-guard</code></pre>
+            </div>
+            <div class="code-box">
+              <button class="copy-btn" data-copy="brew update && brew upgrade --cask leizikang/tap/fuck-anthropic-guard" data-i18n="common.copy">Copy</button>
+              <pre><code>brew update &amp;&amp; brew upgrade --cask leizikang/tap/fuck-anthropic-guard</code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="card-num" data-i18n="install.alt">DIRECT OR DEVELOP</span>
+            <h3 data-i18n="install.directTitle">GitHub Releases &amp; Safe Offline Preview</h3>
+            <p data-i18n="install.directDesc">Prefer manual download or want to inspect the UI without touching system networking or Surge?</p>
+            <div class="code-box">
+              <button class="copy-btn" data-copy="git clone https://github.com/LeiZiKang/fuck-anthropic-guard.git&#10;cd fuck-anthropic-guard&#10;bash scripts/test.sh" data-i18n="common.copy">Copy</button>
+              <pre><code>git clone https://github.com/LeiZiKang/fuck-anthropic-guard.git
+cd fuck-anthropic-guard
+bash scripts/test.sh</code></pre>
+            </div>
+            <p style="margin-top: 12px; font-size: 0.85rem;">
+              <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest" target="_blank" rel="noopener" style="color: var(--accent); font-weight: 500;" data-i18n="install.zipLink">Download fuck-anthropic-guard-0.5.0.zip ↗</a>
+              &nbsp;·&nbsp;
+              <a id="guideLink2" href="./UserGuide.html" style="color: var(--accent); font-weight: 500;" data-i18n="install.guideLink">Read Setup &amp; Upgrade Guide →</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security & Known Limits -->
+    <section id="security">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="sec.kicker">Honest Threat Model</div>
+            <h2 data-i18n="sec.title">Security Guarantees &amp; Known Limits</h2>
+            <p class="section-desc" data-i18n="sec.desc">
+              Transparency matters for any tool that touches macOS Network Extensions. We separate design guarantees from unverified system boundaries.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <span class="card-num" style="color: var(--green);" data-i18n="sec.gLabel">LOCAL-ONLY GUARANTEES</span>
+            <h3 data-i18n="sec.gTitle">What Guard Never Does</h3>
+            <ul>
+              <li data-i18n-html="sec.g1"><strong>Zero proxy, VPN, or SSH relay:</strong> Surge forwards all traffic; Guard never owns tunnels or VPS private keys.</li>
+              <li data-i18n-html="sec.g2"><strong>Never mutates Surge or system networking:</strong> Read-only auditing only — never writes Surge profiles, system proxy settings, routes, or DNS.</li>
+              <li data-i18n-html="sec.g3"><strong>Zero telemetry or cloud backend:</strong> Latest 80 verdict records stay strictly in extension memory and clear on restart. Consented egress checks hit <code>api.ipify.org</code> via Surge with zero Claude account data.</li>
+              <li data-i18n-html="sec.g4"><strong>Compartmentalized CI &amp; isolated Preview:</strong> Untrusted builds run with zero secrets; Preview targets exclude live filter/Surge activation at compile time.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-num" style="color: var(--amber);" data-i18n="sec.lLabel">EXPLICIT BOUNDARIES</span>
+            <h3 data-i18n="sec.lTitle">Known Limits</h3>
+            <ul>
+              <li data-i18n-html="sec.l1"><strong>Not an account-safety guarantee:</strong> Cannot prevent account holds, billing reviews, or server-side enforcement by Anthropic.</li>
+              <li data-i18n-html="sec.l2"><strong>Unattributed &amp; orphaned processes:</strong> Processes without valid Anthropic signatures or traceable same-user ancestry are counted as unknown owners, not claimed as covered.</li>
+              <li data-i18n-html="sec.l3"><strong>OS lifecycle boundaries:</strong> Physical network loss/recovery, full cold boot, sleep/wake transitions, and provider crashes remain outside live-proven acceptance.</li>
+              <li data-i18n-html="sec.l4"><strong>Hardware scope:</strong> Universal 2 compiles for Apple silicon and Intel, but Intel hardware is compile-verified only. See <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/docs/FEATURE-STATUS.md" target="_blank" rel="noopener" style="color:var(--accent);">Validation Status ↗</a> &amp; <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/SECURITY.md" target="_blank" rel="noopener" style="color:var(--accent);">SECURITY.md ↗</a>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Update Cadence & Changelog -->
+    <section id="changelog">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-i18n="log.kicker">Commit Activity &amp; Releases</div>
+            <h2 data-i18n="log.title">Update Cadence &amp; Changelog</h2>
+            <p class="section-desc" data-i18n="log.desc">
+              Generated directly from <code>git log</code> and <code>CHANGELOG.md</code>. Hover any day to inspect daily commits, cumulative total, and release milestones.
+            </p>
+          </div>
+          <a class="pill-btn" href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="log.full">Full CHANGELOG.md ↗</a>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <strong data-i18n="log.chartTitle">30-Day Update Cadence</strong>
+              <span id="chartRange" style="margin-left: 10px; font-size: 0.8rem; color: var(--fg-subtle);"></span>
+            </div>
+            <div class="chart-stats" id="chartStats">Loading…</div>
+          </div>
+          <div class="chart-wrap" id="chartWrap">
+            <div class="chart-tooltip" id="chartTooltip"></div>
+            <div id="chartSvgHost"></div>
+          </div>
+        </div>
+
+        <div class="release-list" id="releaseList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong style="color: var(--fg);">fuck-anthropic guard</strong> ·
+        <span data-i18n="footer.credit">MIT License · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/LeiZiKang/fuck-anthropic-guard" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/releases" target="_blank" rel="noopener" data-i18n="footer.releases">Releases</a>
+        <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener" data-i18n="footer.arch">Architecture</a>
+        <a id="footerGuideLink" href="./UserGuide.html" data-i18n="footer.guide">User Guide</a>
+        <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/SECURITY.md" target="_blank" rel="noopener" data-i18n="footer.security">Security</a>
+        <a href="https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="footer.changelog">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        "nav.simulator": "Simulator",
+        "nav.showcase": "Showcase",
+        "nav.architecture": "How It Works",
+        "nav.install": "Install",
+        "nav.security": "Security",
+        "nav.changelog": "Changelog",
+        "hero.eyebrow": "macOS 14+ · Universal 2 · MIT Open Source · Zero Relay",
+        "hero.title": "A local traffic gate for Claude Desktop & CLI.",
+        "hero.subtitle": "A native macOS Network System Extension, Menu Bar & Dock guard that keeps Claude Desktop and Claude Code traffic pinned to your verified local Surge port — and blocks leaks without touching any other app.",
+        "hero.ctaInstall": "Install via Homebrew",
+        "hero.ctaRelease": "Download v0.5.0 ZIP ↗",
+        "hero.ctaGuide": "Setup & Upgrade Guide",
+        "hero.honesty": "<strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MIT project — not affiliated with Anthropic or Surge.",
+        "hero.caption": "Rendered from the compile-time isolated offline Preview target — sample records, not live packet capture. Switch Charcoal / Paper above to inspect both macOS themes.",
+        "sim.kicker": "Interactive State Machine",
+        "sim.title": "One State Source Across Window, Menu Bar & Dock",
+        "sim.desc": "Click through all 6 GuardMenuIndicator states below. Green lights up only when route proof and live filter XPC sync are fresh with active recognized Claude clients.",
+        "sim.colVerdict": "Verdict",
+        "sim.colClient": "Client",
+        "sim.colDest": "Destination",
+        "sim.colProto": "Proto",
+        "sim.colReason": "Reason & Trigger",
+        "sim.sampleNote": "Interactive web simulation — sample records illustrating Guard's fail-closed filter verdicts.",
+        "showcase.kicker": "Offline Preview Captures",
+        "showcase.title": "Editorial macOS UI, Built for Auditability",
+        "showcase.desc": "Every screenshot below comes from Guard's offline Preview target and automatically follows the page's EN / 中文 language switch.",
+        "arch.kicker": "Network-Layer Protection",
+        "arch.title": "How Guard Enforces a Verified Local Route",
+        "arch.desc": "Guard never acts as a proxy or edits Surge profiles. A user-space auditor continuously verifies Surge invariants and issues 6-second sequenced permits to a kernel-attributed Network System Extension.",
+        "arch.readMore": "Full Architecture ↗",
+        "arch.s1t": "Recognized Clients",
+        "arch.s1d": "Anthropic Team ID Q6L2SF6YDW + traceable same-user descendants via BSM audit_token_t.",
+        "arch.s2t": "NEFilterDataProvider",
+        "arch.s2d": "Loopback (127.0.0.0/8, ::1/128) + outbound flow filter drops direct IPs, UDP/QUIC & wrong ports.",
+        "arch.s3t": "6s Sequenced XPC",
+        "arch.s3d": "Code-signed Mach XPC leases bound to boot/session & monotonic sequence numbers prevent stale overrides.",
+        "arch.s4t": "Dedicated Surge Port",
+        "arch.s4d": "Read-only audited 127.0.0.1:<port> with first IN-PORT rule pinned to Hysteria2 (zero DIRECT).",
+        "arch.c1t": "Cryptographic Attribution & Safe Reclamation",
+        "arch.c1d": "Uncached SecCode checks run asynchronously off the serial lease queue with bounded tickets and single-flow duplicate cancellation. Retired audit-token generations are evicted only after dual-corroborated ESRCH liveness checks.",
+        "arch.c2t": "Rolling Dual-Snapshot Surge Auditing",
+        "arch.c2d": "Verifies Surge's code signature, kernel socket listener ownership (proc_pidinfo), Rule mode, disabled MITM/scripting/rewrite/temp rules, first IN-PORT Hysteria2 pin, and consented api.ipify.org egress probes.",
+        "arch.c3t": "Immediate Mid-Stream Drift Revocation",
+        "arch.c3d": "Allowed sockets use periodic data-verdict windows rather than permanent one-shot allows. When permits expire, Surge exits, paths change (NWPathMonitor / SCDynamicStore), or you pause checks, both new and active flows drop.",
+        "arch.c4t": "Protected Launch & Opt-In Login Item",
+        "arch.c4d": "One-click Start Claude protected checks /Applications/Claude.app signature and Surge ingress before injecting proxy flags; opt-in SMAppService login startup launches Guard fail-closed until verification passes.",
+        "install.kicker": "macOS 14+ · Signed & Apple Notarized",
+        "install.title": "Install & Quick Start",
+        "install.desc": "Distributed as a Developer ID-signed, Apple-notarized Universal 2 app (arm64 + x86_64). Installing the app never activates network filtering automatically — protection is strictly opt-in.",
+        "install.rec": "RECOMMENDED",
+        "install.brewTitle": "Homebrew Cask",
+        "install.brewDesc": "Install or upgrade from LeiZiKang/homebrew-tap with exact SHA-256 verification:",
+        "install.alt": "DIRECT OR DEVELOP",
+        "install.directTitle": "GitHub Releases & Safe Offline Preview",
+        "install.directDesc": "Prefer manual download or want to inspect the UI without touching system networking or Surge?",
+        "install.zipLink": "Download fuck-anthropic-guard-0.5.0.zip ↗",
+        "install.guideLink": "Read Setup & Upgrade Guide →",
+        "sec.kicker": "Honest Threat Model",
+        "sec.title": "Security Guarantees & Known Limits",
+        "sec.desc": "Transparency matters for any tool that touches macOS Network Extensions. We separate design guarantees from unverified system boundaries.",
+        "sec.gLabel": "LOCAL-ONLY GUARANTEES",
+        "sec.gTitle": "What Guard Never Does",
+        "sec.g1": "<strong>Zero proxy, VPN, or SSH relay:</strong> Surge forwards all traffic; Guard never owns tunnels or VPS private keys.",
+        "sec.g2": "<strong>Never mutates Surge or system networking:</strong> Read-only auditing only — never writes Surge profiles, system proxy settings, routes, or DNS.",
+        "sec.g3": "<strong>Zero telemetry or cloud backend:</strong> Latest 80 verdict records stay strictly in extension memory and clear on restart. Consented egress checks hit <code>api.ipify.org</code> via Surge with zero Claude account data.",
+        "sec.g4": "<strong>Compartmentalized CI &amp; isolated Preview:</strong> Untrusted builds run with zero secrets; Preview targets exclude live filter/Surge activation at compile time.",
+        "sec.lLabel": "EXPLICIT BOUNDARIES",
+        "sec.lTitle": "Known Limits",
+        "sec.l1": "<strong>Not an account-safety guarantee:</strong> Cannot prevent account holds, billing reviews, or server-side enforcement by Anthropic.",
+        "sec.l2": "<strong>Unattributed &amp; orphaned processes:</strong> Processes without valid Anthropic signatures or traceable same-user ancestry are counted as unknown owners, not claimed as covered.",
+        "sec.l3": "<strong>OS lifecycle boundaries:</strong> Physical network loss/recovery, full cold boot, sleep/wake transitions, and provider crashes remain outside live-proven acceptance.",
+        "sec.l4": "<strong>Hardware scope:</strong> Universal 2 compiles for Apple silicon and Intel, but Intel hardware is compile-verified only. See <a href=\"https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/docs/FEATURE-STATUS.md\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent);\">Validation Status ↗</a> &amp; <a href=\"https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/SECURITY.md\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent);\">SECURITY.md ↗</a>.",
+        "log.kicker": "Commit Activity & Releases",
+        "log.title": "Update Cadence & Changelog",
+        "log.desc": "Generated directly from git log and CHANGELOG.md. Hover any day to inspect daily commits, cumulative total, and release milestones.",
+        "log.full": "Full CHANGELOG.md ↗",
+        "log.chartTitle": "30-Day Update Cadence",
+        "common.copy": "Copy",
+        "common.copied": "Copied",
+        "footer.credit": "MIT License · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.",
+        "footer.releases": "Releases",
+        "footer.arch": "Architecture",
+        "footer.guide": "User Guide",
+        "footer.security": "Security",
+        "footer.changelog": "Changelog"
+      },
+      zh: {
+        "nav.simulator": "状态模拟",
+        "nav.showcase": "界面画廊",
+        "nav.architecture": "工作原理",
+        "nav.install": "安装方式",
+        "nav.security": "安全边界",
+        "nav.changelog": "更新日志",
+        "hero.eyebrow": "macOS 14+ · Universal 2 · MIT 开源 · 零中转纯本地",
+        "hero.title": "Claude Desktop 与 CLI 的本机流量闸门。",
+        "hero.subtitle": "原生 macOS 网络系统扩展 + 菜单栏与 Dock 状态守护工具：把 Claude Desktop 和 Claude Code 的出站流量牢牢锁在已验证的本机 Surge 专用端口内，路由异常即熔断，全程不干扰 Mac 上的其他应用。",
+        "hero.ctaInstall": "使用 Homebrew 安装",
+        "hero.ctaRelease": "下载 v0.5.0 正式版 ↗",
+        "hero.ctaGuide": "设置与升级指南",
+        "hero.honesty": "<strong>使用前必读：</strong>Guard <em>不是</em> VPN、代理工具，也不构成任何账号安全保证。所有流量均由你独立管理的 Surge 转发；Guard 仅在本机审查与过滤受保护客户端套接字。独立 MIT 开源项目，与 Anthropic 及 Surge 无关。",
+        "hero.caption": "由编译期隔离的离线 Preview 目标渲染 —— 仅展示内存示例数据，并非实时抓包。可点击右上角切换深色 / 暖纸浅色主题查看两种实机渲染风格。",
+        "sim.kicker": "交互式状态机演示",
+        "sim.title": "主窗口、菜单栏与 Dock 共用单一状态源",
+        "sim.desc": "点击下方 6 种 GuardMenuIndicator 状态体验联动变化：只有路径核验与过滤器实时 XPC 同步均确认就绪且有已识别 Claude 进程运行时才亮绿灯。",
+        "sim.colVerdict": "判定",
+        "sim.colClient": "客户端",
+        "sim.colDest": "目标地址",
+        "sim.colProto": "协议",
+        "sim.colReason": "原因与触发条件",
+        "sim.sampleNote": "网页端交互模拟 —— 展示 Guard 故障闭合过滤逻辑的示例记录。",
+        "showcase.kicker": "离线 Preview 实机渲染",
+        "showcase.title": "为可审计性而设计的社论风 macOS 界面",
+        "showcase.desc": "以下全部截图均来自 Guard 离线 Preview 目标，并随本页 EN / 中文 切换自动展示对应语言界面。",
+        "arch.kicker": "网络层保护原理",
+        "arch.title": "Guard 如何把流量锁在已验证的本机路径内",
+        "arch.desc": "Guard 从不充当代理，也不修改 Surge 配置。用户态审计器持续核验 Surge 约束条件，并向内核归属的网络系统扩展签发 6 秒短期递增序号许可。",
+        "arch.readMore": "完整系统架构 ↗",
+        "arch.s1t": "客户端签名归属",
+        "arch.s1d": "通过内核 BSM audit_token_t 校验 Anthropic Team ID (Q6L2SF6YDW) 与同用户子进程链。",
+        "arch.s2t": "NEFilterDataProvider",
+        "arch.s2d": "同时覆盖回环（127.0.0.0/8、::1/128）与外网出站，丢弃直连 IP、UDP/QUIC 与非专用端口。",
+        "arch.s3t": "6 秒单调序号 XPC",
+        "arch.s3d": "双向签名 Mach XPC 短期租约绑定启动会话与单调序号，防止延迟旧许可覆盖新阻断指令。",
+        "arch.s4t": "Surge 专用本地端口",
+        "arch.s4d": "只读核验 127.0.0.1:<端口>，确保首条 IN-PORT 规则锁定 Hysteria2 且零 DIRECT 回退。",
+        "arch.c1t": "内核级签名核验与安全代次回收",
+        "arch.c1d": "未命中缓存的 SecCode 签名校验移出串行租约队列异步执行，带单流重复取消机制；已退出进程代次仅在 audit_token 与独立 PID 双重返回 ESRCH 时安全回收。",
+        "arch.c2t": "滚动双快照 Surge 只读审计",
+        "arch.c2d": "持续核验 Surge 官方签名、内核监听套接字归属（proc_pidinfo）、Rule 模式、MITM/脚本/重写/临时规则关闭状态、首条 IN-PORT Hysteria2 策略锁定及经同意的 api.ipify.org 出口探针。",
+        "arch.c3t": "配置漂移即时掐断既有连接",
+        "arch.c3d": "已放行套接字采用周期数据窗口重检而非一次性永久放行。一旦租约到期、Surge 退出、网络或代理变化（NWPathMonitor / SCDynamicStore）或手动暂停，新旧连接同步撤销放行。",
+        "arch.c4t": "受保护启动与可选开机自启",
+        "arch.c4d": "一键「受保护启动 Claude」先核验 /Applications/Claude.app 签名与 Surge 专用监听再注入代理参数；基于 SMAppService 的开机自启仅拉起 Guard，在核验通过前默认保持阻断。",
+        "install.kicker": "macOS 14+ · Developer ID 签名与 Apple 公证",
+        "install.title": "安装与快速开始",
+        "install.desc": "提供经 Developer ID 签名与 Apple 公证的 Universal 2（arm64 + x86_64）正式包。安装应用不会自动开启网络过滤，保护完全由你显式启用。",
+        "install.rec": "推荐方式",
+        "install.brewTitle": "Homebrew Cask",
+        "install.brewDesc": "通过 LeiZiKang/homebrew-tap 安装或升级，附带精确 SHA-256 校验：",
+        "install.alt": "直接下载或离线开发",
+        "install.directTitle": "GitHub Releases 与安全离线 Preview",
+        "install.directDesc": "想手动下载压缩包，或在不触碰系统网络与 Surge 的前提下预览全部 UI？",
+        "install.zipLink": "下载 fuck-anthropic-guard-0.5.0.zip ↗",
+        "install.guideLink": "阅读设置与升级指南 →",
+        "sec.kicker": "诚实的安全边界",
+        "sec.title": "安全承诺与已知限制",
+        "sec.desc": "任何涉及 macOS 网络系统扩展的工具都必须把边界讲清楚。我们将设计保证与尚未实机证明的系统边界严格区分。",
+        "sec.gLabel": "纯本地设计保证",
+        "sec.gTitle": "Guard 绝不做什么",
+        "sec.g1": "<strong>绝不充当代理、VPN 或 SSH 隧道：</strong>流量始终由 Surge 转发，Guard 不接管隧道也不接触 VPS 私钥。",
+        "sec.g2": "<strong>绝不修改 Surge 或系统网络设置：</strong>全程只读审计，不改写 Surge 配置、系统代理、路由表或 DNS。",
+        "sec.g3": "<strong>零遥测与零云端后端：</strong>最近 80 条判定记录仅驻留扩展内存，重启即清空；经同意的出口探针通过 Surge 访问 <code>api.ipify.org</code>，不携带任何 Claude 账号信息。",
+        "sec.g4": "<strong>隔离 CI 与编译期离线 Preview：</strong>非信任构建阶段零密钥；Preview 目标在编译期彻底排除系统扩展与 Surge 激活代码。",
+        "sec.lLabel": "明确覆盖边界",
+        "sec.lTitle": "已知限制",
+        "sec.l1": "<strong>不构成账号安全保证：</strong>无法防止由 Anthropic 服务端风控、账单审查或身份核验引发的限制。",
+        "sec.l2": "<strong>无法归属与孤儿进程：</strong>缺少有效 Anthropic 签名或无法追溯同用户父子链的进程会被记为未知归属计数，不宣称全量覆盖。",
+        "sec.l3": "<strong>操作系统生命周期边界：</strong>物理断网恢复、冷启动早期流量、休眠唤醒与扩展崩溃等场景尚未完成实机全量验收。",
+        "sec.l4": "<strong>硬件验证范围：</strong>Universal 2 面向 Apple Silicon 与 Intel 编译，但 Intel 硬件仅通过编译验证。详见 <a href=\"https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/docs/FEATURE-STATUS.zh-CN.md\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent);\">验证状态 ↗</a> 与 <a href=\"https://github.com/LeiZiKang/fuck-anthropic-guard/blob/main/SECURITY.zh-CN.md\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--accent);\">安全模型 ↗</a>。",
+        "log.kicker": "提交频率与版本记录",
+        "log.title": "更新节奏与 Changelog",
+        "log.desc": "直接从 git log 与 CHANGELOG.md 自动生成。悬停任意日期可查看当日提交数、累计提交与版本里程碑。",
+        "log.full": "查看完整 CHANGELOG.md ↗",
+        "log.chartTitle": "近 30 天更新节奏",
+        "common.copy": "复制",
+        "common.copied": "已复制",
+        "footer.credit": "MIT 开源许可 · 由 Levi (LeiZiKang) 构建。与 Anthropic 及 Surge 无隶属关系。",
+        "footer.releases": "版本发布",
+        "footer.arch": "系统架构",
+        "footer.guide": "使用指南",
+        "footer.security": "安全模型",
+        "footer.changelog": "更新日志"
+      }
+    };
+
+    const SIM_STATES = [
+      {
+        id: "protected",
+        colorVar: "--green",
+        softVar: "--green-soft",
+        borderVar: "--green-border",
+        badgeChar: "✓",
+        en: {
+          tab: "Protected",
+          tabSub: "Active clients pinned",
+          headline: "Connection protection is ready",
+          pill: "Protected · Claude is running",
+          subtitle: "Route evidence and live XPC filter sync are fresh; recognized Claude clients may connect only to 127.0.0.1:6154.",
+          menu: "Menu Bar: Protected (Green)",
+          sync: "XPC Lease · 6s · Fresh",
+          leaseNote: "Green renders ONLY when route proof + filter sync are fresh with ≥1 active recognized client.",
+          rows: [
+            { ok: true, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "Verified endpoint and active 6s lease" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "203.0.113.10:443", proto: "UDP", reason: "Outside dedicated TCP endpoint (QUIC dropped)" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "127.0.0.1:6152", proto: "TCP", reason: "Outside dedicated TCP endpoint (shared proxy port)" }
+          ]
+        },
+        zh: {
+          tab: "保护就绪",
+          tabSub: "运行中客户端已锁定",
+          headline: "连接保护已就绪",
+          pill: "保护就绪 · Claude 运行中",
+          subtitle: "路径证据与过滤器实时 XPC 同步均新鲜有效；已识别 Claude 客户端仅允许连接 127.0.0.1:6154。",
+          menu: "菜单栏：保护就绪（绿色）",
+          sync: "XPC 租约 · 6 秒 · 已同步",
+          leaseNote: "仅当路径核验与过滤器同步均新鲜，且存在运行中的已识别客户端时才显示绿色。",
+          rows: [
+            { ok: true, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "专用端点与 6 秒租约均已验证" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "203.0.113.10:443", proto: "UDP", reason: "超出专用 TCP 端点（丢弃 UDP/QUIC）" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "127.0.0.1:6152", proto: "TCP", reason: "超出专用 TCP 端点（拒绝共享代理端口）" }
+          ]
+        }
+      },
+      {
+        id: "idle",
+        colorVar: "--blue",
+        softVar: "--blue-soft",
+        borderVar: "--blue-border",
+        badgeChar: "✓",
+        en: {
+          tab: "Ready · Idle",
+          tabSub: "0 Claude processes",
+          headline: "Route verified · Ready for Claude",
+          pill: "Idle · No Claude processes",
+          subtitle: "Surge audit and System Extension heartbeat are healthy. Start Claude protected when ready.",
+          menu: "Menu Bar: Ready · Idle (Blue)",
+          sync: "XPC Lease · 6s · Armed",
+          leaseNote: "Blue distinguishes a healthy idle guard from active protected sessions.",
+          rows: [
+            { ok: true, client: "LocalSurgeAuditor", dest: "127.0.0.1:6154", proto: "AUDIT", reason: "Surge signed listener & IN-PORT Hysteria2 verified" },
+            { ok: true, client: "Egress Probe", dest: "api.ipify.org", proto: "HTTPS", reason: "Consented probe matched expected exit via Surge" }
+          ]
+        },
+        zh: {
+          tab: "就绪 · 空闲",
+          tabSub: "暂无 Claude 进程",
+          headline: "路径已核验 · 等待客户端启动",
+          pill: "空闲 · 无 Claude 进程",
+          subtitle: "Surge 审计与系统扩展心跳均正常。随时可点击「受保护启动 Claude」。",
+          menu: "菜单栏：就绪 · 空闲（蓝色）",
+          sync: "XPC 租约 · 6 秒 · 待命",
+          leaseNote: "蓝色用于区分「已就绪待命」与「有活跃受保护会话」两种状态。",
+          rows: [
+            { ok: true, client: "LocalSurgeAuditor", dest: "127.0.0.1:6154", proto: "AUDIT", reason: "Surge 签名监听与首条 IN-PORT Hysteria2 已核验" },
+            { ok: true, client: "出口探针", dest: "api.ipify.org", proto: "HTTPS", reason: "经同意的出口探针确认经 Surge 出口一致" }
+          ]
+        }
+      },
+      {
+        id: "checking",
+        colorVar: "--amber",
+        softVar: "--amber-soft",
+        borderVar: "--amber-border",
+        badgeChar: "◷",
+        en: {
+          tab: "Checking",
+          tabSub: "8s startup grace",
+          headline: "Checking Surge route and filter sync",
+          pill: "Checking · Unconfirmed",
+          subtitle: "Bounded 8-second startup grace window. Recognized Claude sockets remain blocked until verification completes.",
+          menu: "Menu Bar: Checking (Yellow)",
+          sync: "XPC Lease · Pending first audit",
+          leaseNote: "Fail-closed during startup: flows are never allowed speculatively while checking.",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10040", dest: "127.0.0.1:6154", proto: "TCP", reason: "Initial Surge route audit still in progress" },
+            { ok: false, client: "Claude Code · PID 10042", dest: "160.79.104.10:443", proto: "TCP", reason: "Direct remote connection blocked" }
+          ]
+        },
+        zh: {
+          tab: "检查中",
+          tabSub: "8 秒启动核验窗口",
+          headline: "正在核验 Surge 路径与过滤器同步",
+          pill: "检查中 · 保护尚未确认",
+          subtitle: "处于有界 8 秒启动核验窗口内；核验完成前所有已识别 Claude 套接字保持阻断。",
+          menu: "菜单栏：检查中（黄色）",
+          sync: "XPC 租约 · 等待首次审计",
+          leaseNote: "启动期严格故障闭合：核验完成前绝不提前放行任何连接。",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10040", dest: "127.0.0.1:6154", proto: "TCP", reason: "首次 Surge 路径审计尚未完成" },
+            { ok: false, client: "Claude Code · PID 10042", dest: "160.79.104.10:443", proto: "TCP", reason: "外网直连已阻断" }
+          ]
+        }
+      },
+      {
+        id: "recovering",
+        colorVar: "--amber",
+        softVar: "--amber-soft",
+        borderVar: "--amber-border",
+        badgeChar: "!",
+        en: {
+          tab: "Observing",
+          tabSub: "60s stability watch",
+          headline: "Recovered · Observing route stability",
+          pill: "Observing · Recent interruption",
+          subtitle: "Route proof passed again after a recent drift or interruption. Held in a 60-second observation window before returning to green.",
+          menu: "Menu Bar: Observing (Yellow)",
+          sync: "XPC Lease · 6s · Stability watch",
+          leaseNote: "Surfaces recent interruptions clearly instead of silently flashing back to green.",
+          rows: [
+            { ok: true, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "Fresh lease renewed after network change settled" },
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "Earlier flow revoked during NWPathMonitor transition" }
+          ]
+        },
+        zh: {
+          tab: "恢复观察",
+          tabSub: "60 秒稳定性观察",
+          headline: "已恢复 · 正在观察路径稳定性",
+          pill: "恢复观察 · 近期发生过中断",
+          subtitle: "路径漂移或中断后已重新通过核验，保持 60 秒稳定性观察窗口后再恢复绿灯。",
+          menu: "菜单栏：恢复观察（黄色）",
+          sync: "XPC 租约 · 6 秒 · 稳定观察期",
+          leaseNote: "让用户明确感知近期曾发生过路径抖动，避免静默恢复掩盖异常。",
+          rows: [
+            { ok: true, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "网络切换稳定后已续期新租约" },
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "NWPathMonitor 变化期间已撤销旧连接" }
+          ]
+        }
+      },
+      {
+        id: "paused",
+        colorVar: "--red",
+        softVar: "--red-soft",
+        borderVar: "--red-border",
+        badgeChar: "⏸",
+        en: {
+          tab: "Paused",
+          tabSub: "Manual block active",
+          headline: "Connection checks are paused",
+          pill: "Paused · Resume manually",
+          subtitle: "Triggered by manual Block Claude or Keep blocking and quit. Stays explicitly paused across reopen until you choose Resume checks.",
+          menu: "Menu Bar: Paused (Red)",
+          sync: "XPC Lease · Withdrawn by user",
+          leaseNote: "Never silently resumes checks after a manual block or quit-while-blocking.",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "Lease withdrawn; flow closed (blocked by user)" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "127.0.0.1:6154", proto: "TCP", reason: "Checks paused; manual resume required" }
+          ]
+        },
+        zh: {
+          tab: "已暂停",
+          tabSub: "手动阻断生效中",
+          headline: "连接检查已暂停",
+          pill: "已暂停 · 需手动恢复",
+          subtitle: "由手动「阻断 Claude」或「保持阻断并退出」触发；重新打开 Guard 后仍保持明确暂停，直到你手动恢复检查。",
+          menu: "菜单栏：已暂停（红色）",
+          sync: "XPC 租约 · 已由用户撤回",
+          leaseNote: "手动阻断后绝不悄悄自动恢复，也不会伪装成「检查中」。",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "租约已撤回并关闭连接（用户手动阻断）" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "127.0.0.1:6154", proto: "TCP", reason: "检查已暂停，需手动点击恢复检查" }
+          ]
+        }
+      },
+      {
+        id: "attention",
+        colorVar: "--red",
+        softVar: "--red-soft",
+        borderVar: "--red-border",
+        badgeChar: "!",
+        en: {
+          tab: "Attention",
+          tabSub: "Drift / fault blocked",
+          headline: "Protection blocked · Route fault detected",
+          pill: "Attention · Check protection",
+          subtitle: "Dedicated Surge listener disappeared, rule drifted to DIRECT, or 6s XPC permit expired. New and open recognized flows are dropped.",
+          menu: "Menu Bar: Attention (Red)",
+          sync: "XPC Lease · Revoked / Expired",
+          leaseNote: "Tracked sockets use periodic data-verdict windows so already-open connections also drop.",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "Active flow revoked · Surge rule drifted" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "160.79.104.10:443", proto: "TCP", reason: "No valid lease · direct remote IP denied" }
+          ]
+        },
+        zh: {
+          tab: "需要注意",
+          tabSub: "路径漂移 / 故障阻断",
+          headline: "已阻断连接 · 检测到路径异常",
+          pill: "需要注意 · 请检查保护",
+          subtitle: "Surge 专用监听端口失效、规则漂移含 DIRECT 或 6 秒 XPC 许可过期；新连接与既有长连接均已撤销放行。",
+          menu: "菜单栏：需要注意（红色）",
+          sync: "XPC 租约 · 已吊销 / 过期",
+          leaseNote: "受追踪套接字采用周期数据窗口重检，确保异常发生时既有长连接也能立即断开。",
+          rows: [
+            { ok: false, client: "Claude Desktop · PID 10001", dest: "127.0.0.1:6154", proto: "TCP", reason: "既有连接已吊销 · 检测到 Surge 规则漂移" },
+            { ok: false, client: "Claude Code · PID 10002", dest: "160.79.104.10:443", proto: "TCP", reason: "无有效租约 · 拒绝直连公网 IP" }
+          ]
+        }
+      }
+    ];
+
+    const GALLERY_ITEMS = [
+      {
+        id: "dark",
+        type: "single",
+        en: { tab: "Dark Dashboard", src: "./images/preview-en.png", caption: "Charcoal editorial dashboard with 4-stage route pipeline strip, verdict pills, and searchable 80-event in-memory connection journal." },
+        zh: { tab: "深色主窗口", src: "./images/preview-zh.png", caption: "炭黑社论风主控制台：四段式路径流水条、语义化判定标签与可搜索的 80 条内存连接日志。" }
+      },
+      {
+        id: "light",
+        type: "single",
+        en: { tab: "Warm-Paper Light", src: "./images/preview-light-en.png", caption: "Warm-paper light appearance tuned for daylight readability while preserving strict semantic color hierarchy." },
+        zh: { tab: "暖纸浅色模式", src: "./images/preview-light-zh.png", caption: "暖纸浅色主题：兼顾日间高对比度阅读体验与清晰的语义状态层级。" }
+      },
+      {
+        id: "blocked",
+        type: "single",
+        en: { tab: "Fail-Closed Blocked", src: "./images/blocked-preview-en.png", caption: "Explicit fail-closed blocked state surfacing withdrawn permits, revoked connections, and actionable recovery steps." },
+        zh: { tab: "阻断 / 许可撤销态", src: "./images/blocked-preview-zh.png", caption: "故障闭合阻断状态：清晰呈现撤回的租约、被断开的连接记录以及可操作的恢复指引。" }
+      },
+      {
+        id: "menubar",
+        type: "dual",
+        en: { tab: "Menu Bar Popovers", srcs: ["./images/menubar-en.png", "./images/menubar-blocked-en.png"], caption: "Compact Menu Bar popover in Protected Ready vs. Attention / Blocked states with one-click Start Claude protected." },
+        zh: { tab: "菜单栏紧凑面板", srcs: ["./images/menubar-zh.png", "./images/menubar-blocked-zh.png"], caption: "菜单栏紧凑面板：保护就绪与需要注意/已阻断双态对比，支持一键受保护启动 Claude。" }
+      },
+      {
+        id: "dock",
+        type: "single",
+        en: { tab: "6-State Dock Badges", src: "./images/dock-badges-en.png", caption: "Synchronized 6-state Dock & Menu Bar badges rendered from a single GuardMenuIndicator state machine." },
+        zh: { tab: "同源 6 态 Dock 角标", src: "./images/dock-badges-zh.png", caption: "菜单栏图标与 Dock 应用角标共用 GuardMenuIndicator 状态源，6 种保护状态一目了然。" }
+      }
+    ];
+
+    const RELEASES = [
+      {
+        tag: "v0.5.0",
+        date: "2026-12-08",
+        en: "Synchronized 6-state Menu Bar & Dock badges, editorial Dark/Warm-Paper UI with 4-stage route pipeline, Start Claude protected launcher, SMAppService login item, explicit paused state, async off-queue signature verification, kernel socket listener inspection, and App Store Connect API key CI notarization.",
+        zh: "新增菜单栏与 Dock 同源 6 态角标、深浅双色社论风主界面与四段式路径流水条、受保护启动 Claude、SMAppService 开机自启、明确暂停态、异步代码签名校验、内核套接字监听核验以及 App Store Connect API Key 自动公证。"
+      },
+      {
+        tag: "v0.4.4",
+        date: "2026-09-29",
+        en: "Promoted the Developer ID-signed, Apple-notarized Universal 2 build 13.0 (in-memory 80-event connection journal, redesigned dark/light dashboard, and pause-state preservation across extension upgrades) to the stable release channel and Homebrew cask.",
+        zh: "将经 Developer ID 签名与 Apple 公证的 Universal 2 build 13.0（80 条内存连接日志、新版深浅界面与扩展升级保留暂停状态）晋升为正式稳定版并同步 Homebrew Cask。"
+      },
+      {
+        tag: "v0.4.0-beta.1",
+        date: "2026-09-22",
+        en: "Introduced the scoped Surge companion architecture (NEFilterDataProvider System Extension + short-lived XPC leases), rebranded to fuck-anthropic guard, and added bilingual EN/ZH UI, illustrated User Guides, and read-only IPv6 inspection.",
+        zh: "引入专用 Surge 伴侣架构（NEFilterDataProvider 系统扩展 + 短期 XPC 租约），更名为 fuck-anthropic guard，新增中英双语界面、图文使用指南与只读 IPv6 视图。"
+      },
+      {
+        tag: "v0.2.2",
+        date: "2026-09-05",
+        en: "Added background refresh, English/Chinese language toggle, native client icons grouped by app in the Menu Bar popover, original vector Menu Bar icon, and Homebrew Cask install docs.",
+        zh: "新增后台刷新、中英语言切换、菜单栏按应用分组显示原生图标、原创矢量菜单栏图标以及 Homebrew Cask 安装文档。"
+      },
+      {
+        tag: "v0.1.0",
+        date: "2026-09-02",
+        en: "Initial public release as Claude Connection Watcher: Developer ID-signed, hardened-runtime, Apple-notarized Universal 2 macOS utility with SHA-256 release verification.",
+        zh: "首次公开发布（原名 Claude Connection Watcher）：经 Developer ID 签名、Hardened Runtime 与 Apple 公证的 Universal 2 macOS 工具，带 SHA-256 校验与故障闭合打包。"
+      }
+    ];
+
+    const FALLBACK_CADENCE = {
+      startDate: "2026-11-09",
+      latestDate: "2026-12-08",
+      totalCommits: 48,
+      activeDays: 8,
+      windowDays: 30,
+      days: [
+        { date: "2026-11-09", commits: 0, cumulative: 35 },
+        { date: "2026-11-10", commits: 0, cumulative: 35 },
+        { date: "2026-11-11", commits: 0, cumulative: 35 },
+        { date: "2026-11-12", commits: 0, cumulative: 35 },
+        { date: "2026-11-13", commits: 0, cumulative: 35 },
+        { date: "2026-11-14", commits: 0, cumulative: 35 },
+        { date: "2026-11-15", commits: 0, cumulative: 35 },
+        { date: "2026-11-16", commits: 0, cumulative: 35 },
+        { date: "2026-11-17", commits: 0, cumulative: 35 },
+        { date: "2026-11-18", commits: 0, cumulative: 35 },
+        { date: "2026-11-19", commits: 0, cumulative: 35 },
+        { date: "2026-11-20", commits: 0, cumulative: 35 },
+        { date: "2026-11-21", commits: 0, cumulative: 35 },
+        { date: "2026-11-22", commits: 0, cumulative: 35 },
+        { date: "2026-11-23", commits: 0, cumulative: 35 },
+        { date: "2026-11-24", commits: 0, cumulative: 35 },
+        { date: "2026-11-25", commits: 0, cumulative: 35 },
+        { date: "2026-11-26", commits: 0, cumulative: 35 },
+        { date: "2026-11-27", commits: 0, cumulative: 35 },
+        { date: "2026-11-28", commits: 0, cumulative: 35 },
+        { date: "2026-11-29", commits: 0, cumulative: 35 },
+        { date: "2026-11-30", commits: 0, cumulative: 35 },
+        { date: "2026-12-01", commits: 0, cumulative: 35 },
+        { date: "2026-12-02", commits: 0, cumulative: 35 },
+        { date: "2026-12-03", commits: 0, cumulative: 35 },
+        { date: "2026-12-04", commits: 0, cumulative: 35 },
+        { date: "2026-12-05", commits: 0, cumulative: 35 },
+        { date: "2026-12-06", commits: 0, cumulative: 35 },
+        { date: "2026-12-07", commits: 5, cumulative: 40 },
+        { date: "2026-12-08", commits: 8, cumulative: 48, milestone: "v0.5.0" }
+      ]
+    };
+
+    let currentLang = localStorage.getItem("guard_lang") === "zh" ? "zh" : "en";
+    let currentTheme = localStorage.getItem("guard_theme") === "light" ? "light" : "dark";
+    let activeSimId = "protected";
+    let activeGalleryId = "dark";
+    let cadenceData = FALLBACK_CADENCE;
+
+    function updateHeroImage() {
+      const heroImg = document.getElementById("heroImage");
+      const suffix = currentLang === "zh" ? "zh" : "en";
+      heroImg.src = currentTheme === "light"
+        ? `./images/preview-light-${suffix}.png`
+        : `./images/preview-${suffix}.png`;
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", currentTheme);
+      const label = document.getElementById("themeLabel");
+      if (currentLang === "zh") {
+        label.textContent = currentTheme === "dark" ? "暖纸浅色" : "炭黑深色";
+      } else {
+        label.textContent = currentTheme === "dark" ? "Paper" : "Charcoal";
+      }
+      updateHeroImage();
+      renderCadenceChart(cadenceData);
+    }
+
+    function applyLang() {
+      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+      document.title = currentLang === "zh"
+        ? "fuck-anthropic guard — Claude Desktop 与 CLI 的本机流量闸门"
+        : "fuck-anthropic guard — Local Traffic Gate for Claude Desktop & CLI";
+      const dict = I18N[currentLang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-html");
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      document.getElementById("langLabel").textContent = currentLang === "zh" ? "EN" : "中文";
+      const guideHref = currentLang === "zh" ? "./UserGuide.zh-CN.html" : "./UserGuide.html";
+      ["guideLink", "guideLink2", "footerGuideLink"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.href = guideHref;
+      });
+      applyTheme();
+      renderSimulator();
+      renderGallery();
+      renderReleases();
+      renderCadenceChart(cadenceData);
+    }
+
+    function renderSimulator() {
+      const tabsEl = document.getElementById("simTabs");
+      tabsEl.innerHTML = "";
+      SIM_STATES.forEach((st) => {
+        const copy = st[currentLang];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sim-tab";
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", st.id === activeSimId ? "true" : "false");
+        btn.style.setProperty("--tab-color", `var(${st.colorVar})`);
+        btn.style.setProperty("--tab-soft", `var(${st.softVar})`);
+        btn.innerHTML = `
+          <span class="sim-tab-top">
+            <span class="sim-dot" style="background: var(${st.colorVar});"></span>
+            <span>${copy.tab}</span>
+          </span>
+          <span class="sim-tab-sub">${copy.tabSub}</span>
+        `;
+        btn.addEventListener("click", () => {
+          activeSimId = st.id;
+          renderSimulator();
+        });
+        tabsEl.appendChild(btn);
+      });
+
+      const active = SIM_STATES.find((s) => s.id === activeSimId) || SIM_STATES[0];
+      const copy = active[currentLang];
+      const badge = document.getElementById("simDockBadge");
+      badge.textContent = active.badgeChar;
+      badge.style.background = `var(${active.colorVar})`;
+
+      document.getElementById("simHeadline").textContent = copy.headline;
+      const pill = document.getElementById("simStatusPill");
+      pill.textContent = copy.pill;
+      pill.style.background = `var(${active.softVar})`;
+      pill.style.color = `var(${active.colorVar})`;
+      pill.style.borderColor = `var(${active.borderVar})`;
+
+      document.getElementById("simSubtitle").textContent = copy.subtitle;
+      document.getElementById("simMenuDot").style.background = `var(${active.colorVar})`;
+      document.getElementById("simMenuText").textContent = copy.menu;
+      document.getElementById("pipeSync").textContent = copy.sync;
+      document.getElementById("simLeaseNote").textContent = copy.leaseNote;
+
+      const pipeFilter = document.getElementById("pipeFilter");
+      pipeFilter.style.borderColor = `var(${active.borderVar})`;
+      pipeFilter.style.color = `var(${active.colorVar})`;
+
+      const tbody = document.getElementById("simJournalBody");
+      tbody.innerHTML = copy.rows.map((row) => {
+        const verdictText = row.ok
+          ? (currentLang === "zh" ? "✓ 允许" : "✓ Allowed")
+          : (currentLang === "zh" ? "✕ 拒绝" : "✕ Denied");
+        return `
+          <tr>
+            <td><span class="verdict ${row.ok ? "verdict-allow" : "verdict-deny"}">${verdictText}</span></td>
+            <td><code>${row.client}</code></td>
+            <td><code>${row.dest}</code></td>
+            <td><code>${row.proto}</code></td>
+            <td>${row.reason}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderGallery() {
+      const tabsEl = document.getElementById("galleryTabs");
+      tabsEl.innerHTML = "";
+      GALLERY_ITEMS.forEach((item) => {
+        const copy = item[currentLang];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "gallery-tab";
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", item.id === activeGalleryId ? "true" : "false");
+        btn.textContent = copy.tab;
+        btn.addEventListener("click", () => {
+          activeGalleryId = item.id;
+          renderGallery();
+        });
+        tabsEl.appendChild(btn);
+      });
+
+      const active = GALLERY_ITEMS.find((i) => i.id === activeGalleryId) || GALLERY_ITEMS[0];
+      const copy = active[currentLang];
+      const content = document.getElementById("galleryContent");
+      if (active.type === "dual") {
+        content.className = "gallery-dual";
+        content.innerHTML = copy.srcs.map((src) => `<img src="${src}" alt="${copy.tab}" loading="lazy" />`).join("");
+      } else {
+        content.className = "gallery-single";
+        content.innerHTML = `<img src="${copy.src}" alt="${copy.tab}" loading="lazy" />`;
+      }
+      document.getElementById("galleryCaption").textContent = copy.caption;
+    }
+
+    function renderReleases() {
+      const host = document.getElementById("releaseList");
+      host.innerHTML = RELEASES.map((r) => `
+        <article class="release-item">
+          <div class="release-top">
+            <a class="release-tag" href="https://github.com/LeiZiKang/fuck-anthropic-guard/releases/tag/${r.tag}" target="_blank" rel="noopener">${r.tag} ↗</a>
+            <span class="release-date">${r.date}</span>
+          </div>
+          <p>${r[currentLang]}</p>
+        </article>
+      `).join("");
+    }
+
+    function renderCadenceChart(data) {
+      if (!data || !Array.isArray(data.days) || data.days.length === 0) return;
+      const days = data.days;
+      document.getElementById("chartRange").textContent = `${data.startDate} → ${data.latestDate}`;
+      document.getElementById("chartStats").textContent = currentLang === "zh"
+        ? `累计 ${data.totalCommits} 次提交 · ${data.activeDays} 个活跃日 · 最新 ${data.latestDate}`
+        : `${data.totalCommits} commits · ${data.activeDays} active days · latest ${data.latestDate}`;
+
+      const W = 920, H = 220, padL = 42, padR = 20, padT = 26, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxBar = Math.max(1, ...days.map((d) => d.commits));
+      const maxCum = Math.max(1, ...days.map((d) => d.cumulative));
+      const stepX = plotW / days.length;
+      const barW = Math.max(8, Math.min(24, stepX * 0.56));
+
+      const isLight = currentTheme === "light";
+      const gridColor = isLight ? "#ded8ca" : "#2b2b27";
+      const labelColor = isLight ? "#7a7569" : "#7e7b70";
+      const barEmpty = isLight ? "#e8e3d6" : "#252522";
+      const barAccent = isLight ? "#c45d3c" : "#d97757";
+      const lineAccent = isLight ? "#257942" : "#58b976";
+
+      const gridLines = [0, 0.5, 1].map((t) => {
+        const y = (padT + plotH * (1 - t)).toFixed(1);
+        const val = Math.round(maxBar * t);
+        return `
+          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridColor}" stroke-dasharray="${t === 0 ? "" : "3 4"}" stroke-width="1"/>
+          <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="${labelColor}" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${val}</text>
+        `;
+      }).join("");
+
+      const cumPoints = days.map((d, i) => {
+        const cx = padL + stepX * (i + 0.5);
+        const cy = padT + plotH * (1 - d.cumulative / maxCum);
+        return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+      }).join(" ");
+
+      const minLabelGap = Math.max(2, Math.ceil(46 / stepX));
+      let lastLabelIdx = -999;
+      const bars = days.map((d, i) => {
+        const cx = padL + stepX * (i + 0.5);
+        const x = cx - barW / 2;
+        const h = d.commits > 0 ? Math.max(6, (d.commits / maxBar) * plotH) : 2;
+        const y = padT + plotH - h;
+        const isLast = i === days.length - 1;
+        const wantsLabel = i === 0 || isLast || (d.commits > 0 && (days.length - 1 - i) >= minLabelGap) || (i % 6 === 0 && (days.length - 1 - i) >= minLabelGap);
+        const showDate = isLast || (wantsLabel && (i - lastLabelIdx) >= minLabelGap);
+        if (showDate) lastLabelIdx = i;
+        const dateEl = showDate
+          ? `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${d.commits > 0 ? (isLight ? "#1d1c19" : "#d9d5c9") : labelColor}" font-size="10" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${d.date.slice(5)}</text>`
+          : "";
+        const dotY = (padT + plotH * (1 - d.cumulative / maxCum)).toFixed(1);
+        const milestoneEl = d.milestone
+          ? `<circle cx="${cx.toFixed(1)}" cy="${dotY}" r="4.5" fill="${isLight ? "#fbf9f4" : "#1e1e1c"}" stroke="${lineAccent}" stroke-width="2.2"/>`
+          : "";
+        return `
+          <g class="day-col" data-idx="${i}" style="cursor:pointer;">
+            <rect x="${(cx - stepX / 2).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent"/>
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${d.commits > 0 ? barAccent : barEmpty}"/>
+            ${dateEl}
+            ${milestoneEl}
+          </g>
+        `;
+      }).join("");
+
+      const host = document.getElementById("chartSvgHost");
+      host.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="fuck-anthropic-guard update cadence">
+          ${gridLines}
+          <polyline fill="none" stroke="${lineAccent}" stroke-opacity="0.72" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${cumPoints}"/>
+          ${bars}
+        </svg>
+      `;
+
+      const tooltip = document.getElementById("chartTooltip");
+      const wrap = document.getElementById("chartWrap");
+      host.querySelectorAll(".day-col").forEach((col) => {
+        col.addEventListener("mouseenter", () => {
+          const idx = Number(col.getAttribute("data-idx"));
+          const d = days[idx];
+          const rect = col.getBoundingClientRect();
+          const wrapRect = wrap.getBoundingClientRect();
+          tooltip.style.left = `${rect.left - wrapRect.left + rect.width / 2}px`;
+          tooltip.style.top = `${Math.max(44, rect.top - wrapRect.top + 28)}px`;
+          const ms = d.milestone ? `<br/><span style="color:var(--green);">★ ${d.milestone}</span>` : "";
+          tooltip.innerHTML = currentLang === "zh"
+            ? `<strong>${d.date}</strong><br/>当日提交：${d.commits}<br/>累计提交：${d.cumulative}${ms}`
+            : `<strong>${d.date}</strong><br/>Commits: ${d.commits}<br/>Cumulative: ${d.cumulative}${ms}`;
+          tooltip.style.opacity = "1";
+        });
+        col.addEventListener("mouseleave", () => {
+          tooltip.style.opacity = "0";
+        });
+      });
+    }
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      currentTheme = currentTheme === "dark" ? "light" : "dark";
+      localStorage.setItem("guard_theme", currentTheme);
+      applyTheme();
+    });
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      currentLang = currentLang === "en" ? "zh" : "en";
+      localStorage.setItem("guard_lang", currentLang);
+      applyLang();
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy");
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = I18N[currentLang]["common.copied"];
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = I18N[currentLang]["common.copy"];
+            btn.classList.remove("copied");
+          }, 1600);
+        } catch {}
+      });
+    });
+
+    fetch("./changelog-activity.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.days)) {
+          cadenceData = json;
+          renderCadenceChart(cadenceData);
+        }
+      })
+      .catch(() => {});
+
+    applyLang();
+  </script>
+</body>
+</html>

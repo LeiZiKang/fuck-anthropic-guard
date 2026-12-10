@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to **fuck-anthropic guard** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and release versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Detailed bilingual release notes for the current version also live in [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) and [`docs/RELEASE-NOTES.zh-CN.md`](docs/RELEASE-NOTES.zh-CN.md).
+
+## [Unreleased]
+
+### Added
+- Bilingual GitHub Pages project website (`docs/index.html`) featuring Guard's Charcoal Dark & Warm-Paper Light editorial theme, an interactive 6-state protection simulator, localized screenshot gallery, copyable Homebrew install snippets, and an interactive Update Cadence chart.
+- Keep a Changelog root `CHANGELOG.md` and zero-dependency `scripts/update-changelog-chart.mjs` generator producing `assets/changelog-activity.svg` and `docs/changelog-activity.json` directly from `git log` and `CHANGELOG.md`.
+
+### Changed
+- Upgraded `README.md` and `README.zh-CN.md` to the unified open-source visual standard with top-level Website & Changelog links, native Mermaid `flowchart LR` architecture diagram, collapsible reference matrices, and embedded Update Cadence chart.
+
+## [0.5.0] - 2026-12-08
+
+### Added
+- Synchronized 6-state Menu Bar & Dock status indicators backed by a single `GuardMenuIndicator` state source (`Protected`, `Ready · Idle`, `Checking`, `Observing`, `Paused`, `Attention`).
+- Refined editorial Dark and Warm-Paper Light dashboard featuring the 4-stage route pipeline strip (`Claude → Guard Filter → 127.0.0.1:<port> → Policy`), semantic verdict pills, non-modal event detail/coverage popovers, and a two-column Settings & Diagnostics layout.
+- One-click **Start Claude protected** launcher (verifying `/Applications/Claude.app` code signature and dedicated Surge listener before passing proxy flags) and opt-in **Open Guard at login** via `SMAppService`.
+- Explicit **Connection checks are paused** state for manual blocks and **Keep blocking and quit**, preventing silent resumption or false checking states.
+- `ARCHITECTURE.md`, 17 standalone Xcode Canvas `#Preview` scenarios, and 17 hostless `00 Guard Tests` XCTest cases alongside 925 offline assertions.
+- App Store Connect API key (`.p8`) notarization support and pinned G2 CA ephemeral keychain registration in the compartmentalized `Release Guard` GitHub Actions workflow.
+
+### Changed
+- Offloaded uncached flow code-signature verification from the serial lease queue with single-flow duplicate cancellation and bounded pending tickets.
+- Switched Surge listener discovery to kernel process/socket inspection (`proc_pidinfo`) and introduced rolling dual-snapshot Surge auditing on an independent control queue.
+- Added dual-corroborated `ESRCH` audit-token generation reclamation and reused egress-probe `URLSession` transport with per-task `URLSessionTaskMetrics` isolation.
+- Refactored Swift sources into modular files (`≤400` lines each) and aligned repository documentation to English-first bilingual layout.
+
+## [0.4.4] - 2026-09-29
+
+### Changed
+- Promoted the Developer ID-signed, Apple-notarized Universal 2 `0.4.4` (`build 13.0`) release to the stable release channel and Homebrew cask without rebuilding the verified binary.
+
+## [0.4.4-beta.1] - 2026-09-29
+
+### Added
+- Inspectable in-memory connection journal retaining the latest 80 recognized-client verdicts (process/PID, destination, protocol, reason, and trigger) with search, filtering, and copy.
+- Redesigned dark/light dashboard, inline endpoint validation, shared Menu Bar / Xcode Canvas layout, and reproducible build + audited publication gate (`scripts/publish_release.py`).
+
+### Fixed
+- Preserved explicit protection pause/resume state across Network System Extension upgrades.
+
+## [0.4.0-beta.1] - 2026-09-22
+
+### Added
+- Scoped Surge companion architecture: `NEFilterDataProvider` Network System Extension pinning recognized Claude Desktop and Claude Code clients to a separately managed local Surge TCP endpoint via short-lived XPC permits.
+- Rebranded from *Claude Connection Watcher* to **fuck-anthropic guard** with updated app icon, bilingual English/Simplified Chinese UI, illustrated User Guides, read-only IPv6 inspection, and deduplicated macOS safety notifications.
+
+## [0.2.2] - 2026-09-05
+
+### Added
+- Background refresh, in-app English / Simplified Chinese language switching, native app icons grouped by Claude client in the Menu Bar popover, original vector Menu Bar icon, and signed Homebrew Cask / direct ZIP installation docs.
+
+## [0.1.0] - 2026-09-02
+
+### Added
+- Initial public release as *Claude Connection Watcher*: Developer ID-signed, hardened-runtime, Apple-notarized Universal 2 macOS utility for inspecting Claude client network activity with SHA-256 release verification and fail-closed release packaging.
+
+[Unreleased]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.4.4...v0.5.0
+[0.4.4]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.4.4-beta.1...v0.4.4
+[0.4.4-beta.1]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.4.0-beta.1...v0.4.4-beta.1
+[0.4.0-beta.1]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.2.2...v0.4.0-beta.1
+[0.2.2]: https://github.com/LeiZiKang/fuck-anthropic-guard/compare/v0.1.0...v0.2.2
+[0.1.0]: https://github.com/LeiZiKang/fuck-anthropic-guard/releases/tag/v0.1.0
