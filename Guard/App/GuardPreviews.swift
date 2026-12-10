@@ -32,6 +32,7 @@ struct GuardMenuCanvas: NSViewRepresentable {
 
 struct GuardMainWindowCanvas: NSViewRepresentable {
     var light = false
+    var initialTab = 0
     let configure: (PreviewModel) -> Void
 
     final class Coordinator {
@@ -44,6 +45,7 @@ struct GuardMainWindowCanvas: NSViewRepresentable {
         let model = PreviewModel()
         configure(model)
         let delegate = AppDelegate(model: model)
+        delegate.selectedPanel = initialTab
         context.coordinator.delegate = delegate
         let view = delegate.buildCanvasRootView(size: NSSize(width: 1060, height: 840))
         view.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
@@ -93,6 +95,9 @@ enum GuardPreviewScenarios {
     static func mainDesktopUpdateWindow() -> some View {
         GuardMainWindowCanvas { $0.showDesktopUpdateWindow() }.frame(width: 1060, height: 840).preferredColorScheme(.dark)
     }
+    static func settingsSparkleUpdates() -> some View {
+        GuardMainWindowCanvas(initialTab: 3) { $0.enable() }.frame(width: 1060, height: 840).preferredColorScheme(.dark)
+    }
     static func mainLight() -> some View {
         GuardMainWindowCanvas(light: true) { $0.enable() }.frame(width: 1060, height: 840).preferredColorScheme(.light)
     }
@@ -131,6 +136,7 @@ enum GuardPreviewScenarios {
 #Preview("Main window · Blocked connections") { GuardPreviewScenarios.mainBlocked() }
 #Preview("Main window · Hot reload ready") { GuardPreviewScenarios.mainHotReloadReady() }
 #Preview("Main window · Claude update window") { GuardPreviewScenarios.mainDesktopUpdateWindow() }
+#Preview("Settings · Sparkle updates") { GuardPreviewScenarios.settingsSparkleUpdates() }
 #Preview("Main window · Light appearance") { GuardPreviewScenarios.mainLight() }
 #Preview("Menu bar · Protected ready") { GuardPreviewScenarios.menuProtected() }
 #Preview("Menu bar · Claude update window") { GuardPreviewScenarios.menuDesktopUpdateWindow() }

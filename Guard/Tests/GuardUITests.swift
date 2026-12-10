@@ -217,5 +217,27 @@ func runGuardUITests(_ check: (Bool, String) -> Void) -> Int {
     verify(preview.rows.isEmpty, "language switch does not restore exited sample processes")
     L10n.language = originalLanguage
 
+    let validSparkleKey = Data(repeating: 0x2A, count: 32).base64EncodedString()
+    let validSparkleInfo: [String: Any] = [
+        "SUFeedURL": GuardUpdatePolicy.feedURLString,
+        "SUPublicEDKey": validSparkleKey,
+        "SUEnableAutomaticChecks": true,
+        "SUAutomaticallyUpdate": false,
+        "SUAllowsAutomaticUpdates": false
+    ]
+    verify(GuardUpdatePolicy.validateBundleConfiguration(validSparkleInfo), "valid Sparkle manual-install config passes")
+    var badAuto = validSparkleInfo; badAuto["SUAutomaticallyUpdate"] = true
+    verify(!GuardUpdatePolicy.validateBundleConfiguration(badAuto), "silent auto-update rejected")
+    var badAllows = validSparkleInfo; badAllows["SUAllowsAutomaticUpdates"] = true
+    verify(!GuardUpdatePolicy.validateBundleConfiguration(badAllows), "Sparkle auto-update opt-in checkbox rejected")
+    var badFeed = validSparkleInfo; badFeed["SUFeedURL"] = "http://example.com/appcast.xml"
+    verify(!GuardUpdatePolicy.validateBundleConfiguration(badFeed), "non-HTTPS feed rejected")
+    verify(GuardUpdatePolicy.terminationReply(isPreview: false, installingSparkleUpdate: false) == nil, "normal quit prompts user")
+    verify(GuardUpdatePolicy.terminationReply(isPreview: false, installingSparkleUpdate: true) == .terminateNow, "Sparkle relaunch avoids modal quit deadlock")
+    dockSyncDelegate.updater.onWillRelaunchForUpdate?()
+    verify(dockSyncDelegate.installingSparkleUpdate, "Sparkle relaunch marks update-in-progress")
+    dockSyncDelegate.updater.onUpdateCycleFinished?()
+    verify(!dockSyncDelegate.installingSparkleUpdate, "aborted or finished Sparkle cycle clears relaunch flag")
+
     return localCount
 }

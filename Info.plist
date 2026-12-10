@@ -37,5 +37,17 @@
 	<true/>
 	<key>NSSystemExtensionUsageDescription</key>
 	<string>Restrict recognized Claude connections to a verified Surge endpoint with your approval. This does not guarantee zero IP exposure.</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/LeiZiKang/fuck-anthropic-guard/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>j/BhcGIZAgOrs15wuwbyqybUi79dNuo2Nz1BDEY9GH4=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>21600</integer>
 </dict>
 </plist>

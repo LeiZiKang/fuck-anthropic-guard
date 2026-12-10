@@ -123,4 +123,78 @@ class ReleaseTests(unittest.TestCase):
    self.assertTrue(out.endswith('\n') and not out.endswith('\n\n'))
   for bad in ['not-a-key', '-----BEGIN OPENSSH PRIVATE KEY-----\ntruncated']:
    with self.assertRaises(ValueError):r.normalize_ssh_key(bad)
+ def test_sparkle_framework_symlinks_bounded_and_appcast_generated(self):
+  import subprocess, plistlib
+  with tempfile.TemporaryDirectory() as d:
+   good=Path(d)/'good.zip'
+   with zipfile.ZipFile(good,'w') as z:
+    z.writestr(r.APP+'/Contents/Info.plist',b'x')
+    info=zipfile.ZipInfo(r.APP+'/Contents/Frameworks/Sparkle.framework/Sparkle')
+    info.external_attr=(stat.S_IFLNK|0o777)<<16
+    z.writestr(info,b'Versions/Current/Sparkle')
+   r.validate_archive(good)
+   for bad_target in [b'../../../MacOS/evil',b'/etc/passwd',b'',b'Versions/../B/Sparkle',b'Versions\\Current',b'Versions/\x00Current']:
+    bad=Path(d)/'bad.zip'
+    with zipfile.ZipFile(bad,'w') as z:
+     z.writestr(r.APP+'/Contents/Info.plist',b'x')
+     info=zipfile.ZipInfo(r.APP+'/Contents/Frameworks/Sparkle.framework/Sparkle')
+     info.external_attr=(stat.S_IFLNK|0o777)<<16
+     z.writestr(info,bad_target)
+    with self.assertRaises(ValueError):r.validate_archive(bad)
+   fw_link=Path(d)/'fw_link.zip'
+   with zipfile.ZipFile(fw_link,'w') as z:
+    z.writestr(r.APP+'/Contents/Info.plist',b'x')
+    info=zipfile.ZipInfo(r.APP+'/Contents/Frameworks/Sparkle.framework')
+    info.external_attr=(stat.S_IFLNK|0o777)<<16
+    z.writestr(info,b'Versions/B')
+   with self.assertRaises(ValueError):r.validate_archive(fw_link)
+   chained=Path(d)/'chained.zip'
+   with zipfile.ZipFile(chained,'w') as z:
+    z.writestr(r.APP+'/Contents/Info.plist',b'x')
+    l1=zipfile.ZipInfo(r.APP+'/Contents/Frameworks/Sparkle.framework/Versions/Current')
+    l1.external_attr=(stat.S_IFLNK|0o777)<<16
+    z.writestr(l1,b'B')
+    z.writestr(r.APP+'/Contents/Frameworks/Sparkle.framework/Versions/Current/evil',b'x')
+   with self.assertRaises(ValueError):r.validate_archive(chained)
+   sample=Path(d)/'sample.zip'
+   sample.write_bytes(b'sparkle-ed25519-test-payload')
+   pair=subprocess.check_output(['swift','-'],input=(
+       'import CryptoKit\nimport Foundation\n'
+       'let k = Curve25519.Signing.PrivateKey()\n'
+       'let d = Data("sparkle-ed25519-test-payload".utf8)\n'
+       'let s = try! k.signature(for: d)\n'
+       'print(k.publicKey.rawRepresentation.base64EncodedString())\n'
+       'print(s.base64EncodedString())\n'
+   ),text=True).strip().splitlines()
+   pub_b64,sig_b64=pair[0],pair[1]
+   r.verify_ed25519_signature(sample,pub_b64,sig_b64)
+   tampered=Path(d)/'tampered.zip'
+   tampered.write_bytes(b'sparkle-ed25519-tampered')
+   with self.assertRaises(subprocess.CalledProcessError):r.verify_ed25519_signature(tampered,pub_b64,sig_b64)
+   wrong_key=base64.b64encode(b'\x01'*32).decode()
+   with self.assertRaises(subprocess.CalledProcessError):r.verify_ed25519_signature(sample,wrong_key,sig_b64)
+   with self.assertRaises(subprocess.CalledProcessError):r.verify_ed25519_signature(sample,pub_b64,'not-base64!!!')
+   info_plist=plistlib.loads((r.ROOT/'Info.plist').read_bytes())
+   self.assertEqual(info_plist.get('SUFeedURL'),f'https://github.com/{r.REPO}/releases/latest/download/appcast.xml')
+   self.assertEqual(len(base64.b64decode(info_plist.get('SUPublicEDKey',''),validate=True)),32)
+   self.assertIs(info_plist.get('SUAutomaticallyUpdate'),False)
+   self.assertIs(info_plist.get('SUAllowsAutomaticUpdates'),False)
+   appcast=Path(d)/'appcast.xml'
+   subprocess.run(['node',str(r.ROOT/'scripts/generate-appcast.mjs'),
+                   '--version','0.7.0','--build','27.0',
+                   '--zip-url','https://github.com/LeiZiKang/fuck-anthropic-guard/releases/download/v0.7.0/fuck-anthropic-guard-0.7.0.zip',
+                   '--length','123456','--ed-signature','TESTSIG==',
+                   '--min-os','14.0','--out',str(appcast),
+                   '--changelog',str(r.ROOT/'CHANGELOG.md'),
+                   '--release-notes',str(r.ROOT/'docs/RELEASE-NOTES.md')],check=True)
+   xml=appcast.read_text()
+   self.assertIn('<sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>',xml)
+   self.assertIn('<sparkle:version>27.0</sparkle:version>',xml)
+   self.assertIn('sparkle:edSignature="TESTSIG=="',xml)
+   self.assertIn('System Extension upgrade note',xml)
+   bad_appcast=subprocess.run(['node',str(r.ROOT/'scripts/generate-appcast.mjs'),
+                   '--version','0.7.0','--build','27.0',
+                   '--zip-url','http://insecure.example/a.zip',
+                   '--length','123','--ed-signature','TESTSIG==','--out',str(appcast)],capture_output=True)
+   self.assertNotEqual(bad_appcast.returncode,0)
 if __name__=='__main__':unittest.main()

@@ -131,6 +131,10 @@
 		B10101010101010101010009 /* HotReloadReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010003 /* HotReloadReviewSheet.swift */; };
 		B10101010101010101010010 /* FilterControlHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010004 /* FilterControlHandler.swift */; };
 		B10101010101010101010011 /* ControlledHotReloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010005 /* ControlledHotReloadTests.swift */; };
+		B10101010101010101010012 /* GuardUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010006 /* GuardUpdater.swift */; };
+		B10101010101010101010013 /* GuardUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010006 /* GuardUpdater.swift */; };
+		B10101010101010101010014 /* GuardUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010006 /* GuardUpdater.swift */; };
+		B10101010101010101010015 /* SparkleUpdaterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10101010101010101010007 /* SparkleUpdaterTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -228,6 +232,8 @@
 		A10101010101010101010003 /* HotReloadReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HotReloadReviewSheet.swift; path = Guard/App/HotReloadReviewSheet.swift; sourceTree = SOURCE_ROOT; };
 		A10101010101010101010004 /* FilterControlHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FilterControlHandler.swift; path = NetworkFilter/Sources/FilterControlHandler.swift; sourceTree = SOURCE_ROOT; };
 		A10101010101010101010005 /* ControlledHotReloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ControlledHotReloadTests.swift; path = Guard/Tests/ControlledHotReloadTests.swift; sourceTree = SOURCE_ROOT; };
+		A10101010101010101010006 /* GuardUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GuardUpdater.swift; path = Guard/App/GuardUpdater.swift; sourceTree = SOURCE_ROOT; };
+		A10101010101010101010007 /* SparkleUpdaterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SparkleUpdaterTests.swift; path = Guard/Tests/SparkleUpdaterTests.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -270,6 +276,7 @@
 				05A1EAB9F4158E255B54DEDC /* GuardStateTests.swift */,
 				EE89A0E33A52AAA23638220A /* RepairedFlowLifecycleTests.swift */,
 				A10101010101010101010005 /* ControlledHotReloadTests.swift */,
+				A10101010101010101010007 /* SparkleUpdaterTests.swift */,
 			);
 			name = Tests;
 			sourceTree = "<group>";
@@ -402,6 +409,7 @@
 				12FF948DEFE34225AD54C992 /* GuardLoginItem.swift */,
 				D1F5E9A88B70AA7D0C1C5BA1 /* EndpointSettingsEditor.swift */,
 				A10101010101010101010003 /* HotReloadReviewSheet.swift */,
+				A10101010101010101010006 /* GuardUpdater.swift */,
 				F5171808A3DA7D5A432BC84C /* WatcherModel.swift */,
 				306E3D605A4092C33EFA12D1 /* LiveModel.swift */,
 				F28F98CCDF3000CB7B0850EC /* GuardMenuPanel.swift */,
@@ -681,6 +689,7 @@
 				A96ED31BFDE8285E98214FBF /* GuardLoginItem.swift in Sources */,
 				E9BCC9FE6672FEEA7713AC7D /* EndpointSettingsEditor.swift in Sources */,
 				B10101010101010101010007 /* HotReloadReviewSheet.swift in Sources */,
+				B10101010101010101010012 /* GuardUpdater.swift in Sources */,
 				905B37D851437E8E4E6D0064 /* WatcherModel.swift in Sources */,
 				66BDA072DCE032A0395533AA /* GuardMenuPanel.swift in Sources */,
 				D265743ED32C61F2D5918FF4 /* GuardEventDetailPopover.swift in Sources */,
@@ -713,6 +722,7 @@
 				06E0FBD3BD670153E5DDEB62 /* GuardLoginItem.swift in Sources */,
 				103054AFF7C35341BCA75034 /* EndpointSettingsEditor.swift in Sources */,
 				B10101010101010101010008 /* HotReloadReviewSheet.swift in Sources */,
+				B10101010101010101010013 /* GuardUpdater.swift in Sources */,
 				9B93904B66A9AFD243712CE2 /* WatcherModel.swift in Sources */,
 				C3E287554C634FD993B8FA8C /* GuardMenuPanel.swift in Sources */,
 				EAB0EA210FA101D6F2319FF7 /* GuardEventDetailPopover.swift in Sources */,
@@ -765,6 +775,7 @@
 				A8832CC805C586CD6E5CFCB8 /* GuardLoginItem.swift in Sources */,
 				50D8EA3218118F757F4A9E07 /* EndpointSettingsEditor.swift in Sources */,
 				B10101010101010101010009 /* HotReloadReviewSheet.swift in Sources */,
+				B10101010101010101010014 /* GuardUpdater.swift in Sources */,
 				02187166236AA4B20F511903 /* WatcherModel.swift in Sources */,
 				3C1D81E21E20593FA4E71A54 /* LiveModel.swift in Sources */,
 				507CED99DBA132B029F9BEEC /* GuardMenuPanel.swift in Sources */,
@@ -780,6 +791,7 @@
 				D5C4B3F6064EF5BC2A353ED3 /* GuardStateTests.swift in Sources */,
 				4D1A01A82F8E563164B3D505 /* RepairedFlowLifecycleTests.swift in Sources */,
 				B10101010101010101010011 /* ControlledHotReloadTests.swift in Sources */,
+				B10101010101010101010015 /* SparkleUpdaterTests.swift in Sources */,
 				5944301F3C0A7D3CAE48B81B /* AuditToken.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -162,6 +162,9 @@ final class GuardSettingsDiagnosticsView: NSView {
     let loginToggle = NSButton()
     let loginSettingsButton = NSButton()
     let loginStatusLabel = NSTextField(wrappingLabelWithString: "")
+    let autoUpdateToggle = NSButton()
+    let updateCheckButton = NSButton()
+    let updateStatusLabel = NSTextField(wrappingLabelWithString: "")
     let versionLabel = NSTextField(labelWithString: "")
     let reasonLabel = NSTextField(wrappingLabelWithString: "")
     let capacityLabel = NSTextField(wrappingLabelWithString: "")
@@ -177,6 +180,8 @@ final class GuardSettingsDiagnosticsView: NSView {
          onToggleDesktopUpdate: Selector,
          onLoginToggle: Selector,
          onOpenLoginSettings: Selector,
+         onCheckUpdates: Selector,
+         onToggleAutoUpdates: Selector,
          isPreview: Bool) {
         super.init(frame: .zero)
 
@@ -233,6 +238,21 @@ final class GuardSettingsDiagnosticsView: NSView {
         versionLabel.font = GuardTheme.mono(12, weight: .semibold)
         versionLabel.textColor = GuardTheme.ink
 
+        Self.styleButton(updateCheckButton, title: L10n.text("检查更新…", "Check for Updates…"), symbol: "arrow.down.circle", target: target, action: onCheckUpdates)
+        updateCheckButton.controlSize = .small
+        let versionRow = NSStackView(views: [versionLabel, NSView(), updateCheckButton])
+        versionRow.orientation = .horizontal
+        versionRow.alignment = .centerY
+
+        autoUpdateToggle.setButtonType(.switch)
+        autoUpdateToggle.title = L10n.text("自动检查更新（手动确认安装）", "Check for updates automatically (manual install)")
+        autoUpdateToggle.font = .systemFont(ofSize: 12, weight: .medium)
+        autoUpdateToggle.target = target
+        autoUpdateToggle.action = onToggleAutoUpdates
+        updateStatusLabel.font = .systemFont(ofSize: 11)
+        updateStatusLabel.textColor = GuardTheme.muted
+        let diagDivider = NSBox(); diagDivider.boxType = .separator
+
         reasonLabel.font = .systemFont(ofSize: 12, weight: .medium)
         reasonLabel.textColor = GuardTheme.ink
         capacityLabel.font = GuardTheme.mono(11, weight: .regular)
@@ -242,7 +262,8 @@ final class GuardSettingsDiagnosticsView: NSView {
         notificationsLabel.font = .systemFont(ofSize: 11.5)
         notificationsLabel.textColor = GuardTheme.muted
 
-        GuardNetworkArchitectureView.embedStack([diagTitle, versionLabel, reasonLabel, capacityLabel, checkTimeLabel, notificationsLabel], in: rightCard, spacing: 8)
+        GuardNetworkArchitectureView.embedStack([diagTitle, versionRow, autoUpdateToggle, updateStatusLabel, diagDivider, reasonLabel, capacityLabel, checkTimeLabel, notificationsLabel], in: rightCard, spacing: 8)
+        versionRow.widthAnchor.constraint(equalTo: diagDivider.widthAnchor).isActive = true
 
         let columns = NSStackView(views: [leftCard, rightCard])
         columns.orientation = .horizontal

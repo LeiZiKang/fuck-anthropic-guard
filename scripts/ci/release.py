@@ -135,11 +135,14 @@ def make_manifest(app, output):
 
 def validate_archive(archive):
     from pathlib import PurePosixPath
+    fw_prefix = (APP, 'Contents', 'Frameworks', 'Sparkle.framework')
     seen=set()
+    symlinks=set()
     with zipfile.ZipFile(archive) as z:
-        if sum(i.file_size for i in z.infolist()) > 512*1024*1024:
+        items=z.infolist()
+        if sum(i.file_size for i in items) > 512*1024*1024:
             raise ValueError('Archive is unexpectedly large')
-        for item in z.infolist():
+        for item in items:
             name=item.filename
             parts=PurePosixPath(name).parts
             if not parts or name.startswith('/') or '\\' in name or '..' in parts or any(ord(c)<32 for c in name):
@@ -147,11 +150,27 @@ def validate_archive(archive):
             normalized=str(PurePosixPath(name))
             if normalized in seen: raise ValueError('Duplicate archive path')
             seen.add(normalized)
-            if stat.S_ISLNK(item.external_attr >> 16): raise ValueError('Symlinks are not allowed in this app archive')
+            if stat.S_ISLNK(item.external_attr >> 16):
+                if len(parts) <= len(fw_prefix) or parts[:len(fw_prefix)] != fw_prefix:
+                    raise ValueError('Symlinks are not allowed outside Sparkle.framework in this app archive')
+                link_target = z.read(item).decode('utf-8', 'strict')
+                target_parts = PurePosixPath(link_target).parts
+                if (not link_target or link_target.startswith('/') or '\\' in link_target
+                        or any(ord(c) < 32 for c in link_target) or '..' in target_parts):
+                    raise ValueError('Unsafe framework symlink target')
+                resolved = os.path.normpath(os.path.join(*parts[:-1], link_target))
+                if not resolved.startswith('/'.join(fw_prefix) + '/'):
+                    raise ValueError('Framework symlink escapes Sparkle.framework')
+                symlinks.add(normalized)
             if parts[0] == '__MACOSX':
                 if len(parts)>1 and parts[1] not in (APP,'._'+APP): raise ValueError('Unexpected resource-fork path')
                 if not item.is_dir() and not parts[-1].startswith('._'): raise ValueError('Unexpected metadata file')
             elif parts[0] != APP: raise ValueError('Unexpected archive top-level entry')
+        for item in items:
+            parts=PurePosixPath(item.filename).parts
+            for depth in range(1, len(parts)):
+                if '/'.join(parts[:depth]) in symlinks:
+                    raise ValueError('Archive entry traverses through a symlink')
         if APP+'/Contents/Info.plist' not in seen: raise ValueError('Archive lacks the expected application')
         if z.testzip() is not None: raise ValueError('Archive CRC check failed')
 
@@ -206,10 +225,44 @@ def verify(app, manifest, signed=True):
     if icon not in ('Watcher','Watcher.icns') or not (app/'Contents/Resources/Watcher.icns').is_file():
         raise ValueError('Packaged application icon missing')
     run(['python3',str(ROOT/'scripts/check_system_extension_metadata.py'),str(parts[1][0]/'Contents/Info.plist'),'--host',str(app/'Contents/Info.plist')])
+    host_info=plistlib.loads((app/'Contents/Info.plist').read_bytes())
+    sparkle_fw=app/'Contents/Frameworks/Sparkle.framework'
+    if host_info.get('SUPublicEDKey'):
+        import base64
+        pub_raw=base64.b64decode(host_info['SUPublicEDKey'],validate=True)
+        if len(pub_raw)!=32: raise ValueError('SUPublicEDKey must decode to 32-byte Ed25519 public key')
+        expected_feed=f'https://github.com/{REPO}/releases/latest/download/appcast.xml'
+        if host_info.get('SUFeedURL') != expected_feed: raise ValueError('SUFeedURL must match canonical HTTPS appcast URL')
+        if host_info.get('SUAutomaticallyUpdate') is not False or host_info.get('SUAllowsAutomaticUpdates') is not False:
+            raise ValueError('SUAutomaticallyUpdate and SUAllowsAutomaticUpdates must both be false for System Extension safety')
+        if not sparkle_fw.is_dir(): raise ValueError('Sparkle.framework missing from app bundle')
+        sp_archs=subprocess.check_output(['xcrun','lipo','-archs',str(sparkle_fw/'Versions/B/Sparkle')],text=True).split()
+        if set(sp_archs)!={'arm64','x86_64'}: raise ValueError('Sparkle.framework must be Universal 2')
+        if signed:
+            fw_req=f'anchor apple generic and certificate leaf[subject.OU] = "{TEAM}"'
+            run(['codesign','--verify','--all-architectures','--deep','--strict','-R='+fw_req,str(sparkle_fw)])
+            if not m.get('existing'):
+                ed_sig=m.get('sparkle_ed_signature','')
+                if not ed_sig: raise ValueError('Signed Sparkle release lacks sparkle_ed_signature in manifest')
+                verify_ed25519_signature(archive, host_info['SUPublicEDKey'], ed_sig)
     if signed:
         run(['xcrun','stapler','validate',str(app)])
         run(['spctl','--assess','--type','execute',str(app)])
     print('Artifact identity, architectures, icon and signature/notary checks passed' if signed else 'Unsigned artifact checks passed')
+
+def verify_ed25519_signature(archive, public_key_b64, signature_b64):
+    swift_code = (
+        'import CryptoKit\n'
+        'import Foundation\n'
+        'let args = CommandLine.arguments\n'
+        'guard args.count == 4,\n'
+        '      let pubData = Data(base64Encoded: args[2]), pubData.count == 32,\n'
+        '      let sigData = Data(base64Encoded: args[3]), sigData.count == 64,\n'
+        '      let pub = try? Curve25519.Signing.PublicKey(rawRepresentation: pubData),\n'
+        '      let payload = try? Data(contentsOf: URL(fileURLWithPath: args[1])),\n'
+        '      pub.isValidSignature(sigData, for: payload) else { exit(1) }\n'
+    )
+    run(['swift', '-', str(archive), public_key_b64, signature_b64], input=swift_code, text=True)
 
 def download_existing(directory):
     trusted_main();version,build=metadata();release=release_info('v'+version)
@@ -232,7 +285,20 @@ def publish(directory):
     ensure_not_older(version)
     if release_info('v'+version) or api(f'repos/{REPO}/git/ref/tags/v{version}',missing=True):
         raise ValueError('Release/tag appeared concurrently; no clobber')
-    gh('release','create','v'+version,str(archive),str(directory/'manifest.json'),'--repo',REPO,
+    assets=[str(archive),str(directory/'manifest.json')]
+    if plistlib.loads((ROOT/'Info.plist').read_bytes()).get('SUPublicEDKey'):
+        if not m.get('sparkle_ed_signature'):
+            raise ValueError('SUPublicEDKey is configured but manifest lacks sparkle_ed_signature')
+        appcast=directory/'appcast.xml'
+        zip_url=f'https://github.com/{REPO}/releases/download/v{version}/fuck-anthropic-guard-{version}.zip'
+        run(['node',str(ROOT/'scripts/generate-appcast.mjs'),
+             '--version',version,'--build',build,'--zip-url',zip_url,
+             '--length',str(archive.stat().st_size),'--ed-signature',m['sparkle_ed_signature'],
+             '--min-os','14.0','--out',str(appcast),
+             '--changelog',str(ROOT/'CHANGELOG.md'),
+             '--release-notes',str(ROOT/'docs/RELEASE-NOTES.md')])
+        assets.append(str(appcast))
+    gh('release','create','v'+version,*assets,'--repo',REPO,
        '--target',commit,'--latest=true','--title','Guard '+version,'--notes-file',str(ROOT/'docs/RELEASE-NOTES.md'))
     actual=asset_for(release_info('v'+version),version)
     if actual['digest']!='sha256:'+m['zip_sha256']:raise ValueError('Published digest differs')

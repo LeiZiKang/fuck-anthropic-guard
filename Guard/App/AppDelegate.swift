@@ -51,6 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
     var architectureView: GuardNetworkArchitectureView?
     var settingsView: GuardSettingsDiagnosticsView?
     let loginItem = GuardLoginItem.system()
+    let updater: GuardUpdater
+    var installingSparkleUpdate = false
+    var checkUpdatesMenuItem: NSMenuItem?
     var selectedEventFilter = 0
     var tabSelector = NSSegmentedControl()
     var panels: [NSView] = []
@@ -63,7 +66,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
         self.model = model
         self.uptime = uptime
         self.menuStartedAt = uptime()
+        self.updater = GuardUpdater(isPreview: model.isPreview || GuardUpdater.isRunningInPreview)
         super.init()
+        self.updater.onChange = { [weak self] in self?.updateUpdaterUI() }
+        self.updater.onWillRelaunchForUpdate = { [weak self] in
+            guard let self else { return }
+            self.installingSparkleUpdate = true
+            self.model.lock()
+        }
+        self.updater.onUpdateCycleFinished = { [weak self] in
+            self?.installingSparkleUpdate = false
+        }
         if let url = Bundle.main.url(forResource: "Watcher", withExtension: "icns"),
            let icon = NSImage(contentsOf: url) {
             baseAppIcon = icon
@@ -286,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTa
                 settings.checkTimeLabel.stringValue = L10n.text("尚未收到过滤器状态", "No filter status received yet")
             }
             settings.notificationsLabel.stringValue = snapshot.notifications
+            updateUpdaterUI()
         }
         renderEvents(snapshot)
     }

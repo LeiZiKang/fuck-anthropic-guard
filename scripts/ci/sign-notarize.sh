@@ -97,6 +97,12 @@ PY
  python3 scripts/check_filter_profile.py "$work/filter.provisionprofile" com.leizikang.claude-connection-watcher.filter
  cp "$work/host.provisionprofile" "$app/Contents/embedded.provisionprofile"
  cp "$work/filter.provisionprofile" "$ext/Contents/embedded.provisionprofile"
+ sparkle_fw="$app/Contents/Frameworks/Sparkle.framework"
+ if [[ -d "$sparkle_fw" ]]; then
+  for nested in "$sparkle_fw/Versions/B/XPCServices/Downloader.xpc" "$sparkle_fw/Versions/B/XPCServices/Installer.xpc" "$sparkle_fw/Versions/B/Autoupdate" "$sparkle_fw/Versions/B/Updater.app" "$sparkle_fw"; do
+   codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity" "$nested"
+  done
+ fi
  codesign --force --options runtime --timestamp --keychain "$keychain" --entitlements NetworkFilter/Filter.entitlements --sign "$identity" "$ext"
  codesign --force --options runtime --timestamp --keychain "$keychain" --entitlements NetworkFilter/Host.entitlements --sign "$identity" "$app"
  codesign --verify --all-architectures --deep --strict "$app"
@@ -120,7 +126,18 @@ mkdir -p dist/ci-release
 version=$(python3 -c 'import json;print(json.load(open("dist/ci-state/manifest.json"))["version"])')
 archive="dist/ci-release/fuck-anthropic-guard-${version}.zip"
 ditto -c -k --keepParent --sequesterRsrc "$app" "$archive"
-python3 - "$archive" <<'PY'
-import hashlib,json,pathlib,sys
-p=pathlib.Path(sys.argv[1]);m=json.load(open('dist/ci-state/manifest.json'));s=json.load(open('dist/ci-state/notary-state.json'));m.update(zip_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),notary_submission_id=s['id'],notarization_status='Accepted');(p.parent/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+sparkle_sig=""
+if python3 -c 'import plistlib,pathlib,sys; d=plistlib.loads(pathlib.Path("Info.plist").read_bytes()); sys.exit(0 if d.get("SUPublicEDKey") else 1)'; then
+ [[ -n "${SPARKLE_ED_PRIVATE_KEY:-}" ]] || { echo "Missing required secret: SPARKLE_ED_PRIVATE_KEY" >&2; exit 2; }
+ sparkle_root="$(bash scripts/fetch-sparkle.sh)"
+ sparkle_sig=$(printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | "$sparkle_root/bin/sign_update" --ed-key-file - -p "$archive" | tr -d '\r\n')
+ [[ -n "$sparkle_sig" ]] || { echo "Failed to sign update archive with Sparkle Ed25519 key" >&2; exit 2; }
+fi
+SPARKLE_SIG="$sparkle_sig" python3 - "$archive" <<'PY'
+import hashlib,json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]);m=json.load(open('dist/ci-state/manifest.json'));s=json.load(open('dist/ci-state/notary-state.json'))
+m.update(zip_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),zip_length=p.stat().st_size,notary_submission_id=s['id'],notarization_status='Accepted')
+sig=os.environ.get('SPARKLE_SIG','').strip()
+if sig: m['sparkle_ed_signature']=sig
+(p.parent/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
 PY
