@@ -12,7 +12,7 @@
 </p>
 
 > [!IMPORTANT]
-> **Read before using (`v0.6.0` · MIT open source · protection is strictly opt-in):**
+> **Read before using (`v0.6.0` · MITNC-1.1 source-available · protection is strictly opt-in):**
 > - **Not a VPN, proxy, or account-safety guarantee.** Surge forwards all network traffic; Guard only inspects and filters local sockets on your Mac. It cannot prevent account holds, identity checks, billing reviews, or enforcement driven by Anthropic's server-side signals.
 > - **Independent project.** Not affiliated with, endorsed by, or sponsored by Anthropic or Surge.
 
@@ -121,4 +121,6 @@ See [**CHANGELOG.md**](./CHANGELOG.md) and [**Release Notes**](./docs/RELEASE-NO
 
 ## License
 
-Released under the [MIT License](./LICENSE). See [Contributing](./CONTRIBUTING.md) for guidelines.
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](./LICENSE)
+
+Released under the [MIT + No Capture License (`MITNC-1.1`)](./LICENSE) — a source-available license (not OSI Open Source; permissive for everyone except Excluded Parties under Section 2). Prior releases (`v0.6.0` and earlier) remain available under their original MIT terms. See [Contributing](./CONTRIBUTING.md) for guidelines.

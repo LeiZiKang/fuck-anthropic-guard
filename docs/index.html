@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>fuck-anthropic guard — Local Traffic Gate for Claude Desktop &amp; CLI</title>
-  <meta name="description" content="Native macOS Network System Extension, Menu Bar & Dock traffic gate that keeps recognized Claude Desktop and Claude Code traffic pinned to a verified local Surge port. Zero relay, local-only, MIT open source." />
+  <meta name="description" content="Native macOS Network System Extension, Menu Bar & Dock traffic gate that keeps recognized Claude Desktop and Claude Code traffic pinned to a verified local Surge port. Zero relay, local-only, MITNC-1.1 source-available." />
   <link rel="icon" type="image/png" href="./icon.png" />
   <meta property="og:title" content="fuck-anthropic guard — Local Traffic Gate for Claude Desktop &amp; CLI" />
   <meta property="og:description" content="Native macOS Network System Extension, Menu Bar & Dock traffic gate that keeps recognized Claude Desktop and Claude Code traffic pinned to a verified local Surge port." />
@@ -842,7 +842,7 @@
     <div class="container hero">
       <div class="eyebrow">
         <span class="eyebrow-dot" aria-hidden="true"></span>
-        <span data-i18n="hero.eyebrow">macOS 14+ · Universal 2 · MIT Open Source · Zero Relay</span>
+        <span data-i18n="hero.eyebrow">macOS 14+ · Universal 2 · MITNC-1.1 Source-Available · Zero Relay</span>
       </div>
       <h1 data-i18n="hero.title">A local traffic gate for Claude Desktop &amp; CLI.</h1>
       <p class="hero-sub" data-i18n="hero.subtitle">
@@ -854,7 +854,7 @@
         <a class="btn" id="guideLink" href="./UserGuide.html" data-i18n="hero.ctaGuide">Setup &amp; Upgrade Guide</a>
       </div>
       <div class="honesty-strip" data-i18n-html="hero.honesty">
-        <strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MIT project — not affiliated with Anthropic or Surge.
+        <strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MITNC-1.1 source-available project — not affiliated with Anthropic or Surge.
       </div>
 
       <div class="hero-frame">
@@ -1142,7 +1142,7 @@ bash scripts/test.sh</code></pre>
     <div class="container footer-inner">
       <div>
         <strong style="color: var(--fg);">fuck-anthropic guard</strong> ·
-        <span data-i18n="footer.credit">MIT License · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.</span>
+        <span data-i18n="footer.credit">MITNC-1.1 License (Source-Available) · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/LeiZiKang/fuck-anthropic-guard" target="_blank" rel="noopener">GitHub</a>
@@ -1164,13 +1164,13 @@ bash scripts/test.sh</code></pre>
         "nav.install": "Install",
         "nav.security": "Security",
         "nav.changelog": "Changelog",
-        "hero.eyebrow": "macOS 14+ · Universal 2 · MIT Open Source · Zero Relay",
+        "hero.eyebrow": "macOS 14+ · Universal 2 · MITNC-1.1 Source-Available · Zero Relay",
         "hero.title": "A local traffic gate for Claude Desktop & CLI.",
         "hero.subtitle": "A native macOS Network System Extension, Menu Bar & Dock guard that keeps Claude Desktop and Claude Code traffic pinned to your verified local Surge port — and blocks leaks without touching any other app.",
         "hero.ctaInstall": "Install via Homebrew",
         "hero.ctaRelease": "Download v0.6.0 ZIP ↗",
         "hero.ctaGuide": "Setup & Upgrade Guide",
-        "hero.honesty": "<strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MIT project — not affiliated with Anthropic or Surge.",
+        "hero.honesty": "<strong>Read before using:</strong> Guard is <em>not</em> a VPN, proxy, or account-safety guarantee. Surge forwards all traffic; Guard only inspects and filters local sockets on your Mac. Independent MITNC-1.1 source-available project — not affiliated with Anthropic or Surge.",
         "hero.caption": "Rendered from the compile-time isolated offline Preview target — sample records, not live packet capture. Switch Charcoal / Paper above to inspect both macOS themes.",
         "sim.kicker": "Interactive State Machine",
         "sim.title": "One State Source Across Window, Menu Bar & Dock",
@@ -1237,7 +1237,7 @@ bash scripts/test.sh</code></pre>
         "log.chartTitle": "30-Day Update Cadence",
         "common.copy": "Copy",
         "common.copied": "Copied",
-        "footer.credit": "MIT License · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.",
+        "footer.credit": "MITNC-1.1 License (Source-Available) · Built by Levi (LeiZiKang). Not affiliated with Anthropic or Surge.",
         "footer.releases": "Releases",
         "footer.arch": "Architecture",
         "footer.guide": "User Guide",
@@ -1251,13 +1251,13 @@ bash scripts/test.sh</code></pre>
         "nav.install": "安装方式",
         "nav.security": "安全边界",
         "nav.changelog": "更新日志",
-        "hero.eyebrow": "macOS 14+ · Universal 2 · MIT 开源 · 零中转纯本地",
+        "hero.eyebrow": "macOS 14+ · Universal 2 · MITNC-1.1 源码可用 · 零中转纯本地",
         "hero.title": "Claude Desktop 与 CLI 的本机流量闸门。",
         "hero.subtitle": "原生 macOS 网络系统扩展 + 菜单栏与 Dock 状态守护工具：把 Claude Desktop 和 Claude Code 的出站流量牢牢锁在已验证的本机 Surge 专用端口内，路由异常即熔断，全程不干扰 Mac 上的其他应用。",
         "hero.ctaInstall": "使用 Homebrew 安装",
         "hero.ctaRelease": "下载 v0.6.0 正式版 ↗",
         "hero.ctaGuide": "设置与升级指南",
-        "hero.honesty": "<strong>使用前必读：</strong>Guard <em>不是</em> VPN、代理工具，也不构成任何账号安全保证。所有流量均由你独立管理的 Surge 转发；Guard 仅在本机审查与过滤受保护客户端套接字。独立 MIT 开源项目，与 Anthropic 及 Surge 无关。",
+        "hero.honesty": "<strong>使用前必读：</strong>Guard <em>不是</em> VPN、代理工具，也不构成任何账号安全保证。所有流量均由你独立管理的 Surge 转发；Guard 仅在本机审查与过滤受保护客户端套接字。独立 MITNC-1.1 源码可用项目，与 Anthropic 及 Surge 无关。",
         "hero.caption": "由编译期隔离的离线 Preview 目标渲染 —— 仅展示内存示例数据，并非实时抓包。可点击右上角切换深色 / 暖纸浅色主题查看两种实机渲染风格。",
         "sim.kicker": "交互式状态机演示",
         "sim.title": "主窗口、菜单栏与 Dock 共用单一状态源",
@@ -1324,7 +1324,7 @@ bash scripts/test.sh</code></pre>
         "log.chartTitle": "近 30 天更新节奏",
         "common.copy": "复制",
         "common.copied": "已复制",
-        "footer.credit": "MIT 开源许可 · 由 Levi (LeiZiKang) 构建。与 Anthropic 及 Surge 无隶属关系。",
+        "footer.credit": "MITNC-1.1 源码可用许可 · 由 Levi (LeiZiKang) 构建。与 Anthropic 及 Surge 无隶属关系。",
         "footer.releases": "版本发布",
         "footer.arch": "系统架构",
         "footer.guide": "使用指南",

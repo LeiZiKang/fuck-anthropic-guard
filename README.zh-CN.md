@@ -12,9 +12,9 @@
 </p>
 
 > [!IMPORTANT]
-> **使用前必读（`v0.6.0` · MIT 开源 · 保护需手动显式开启）：**
+> **使用前必读（`v0.6.0` · MITNC-1.1 源码可用 · 保护需手动显式开启）：**
 > - **不是 VPN、代理工具，也不构成任何账号安全保证。** 所有流量均由你独立管理的 Surge 转发；Guard 仅在本机审查与过滤受保护客户端套接字，无法防止由 Anthropic 服务端风控、账单或身份核验引发的限制。
-> - **独立开源项目。** 与 Anthropic 及 Surge 无隶属、背书或赞助关系。
+> - **独立项目。** 与 Anthropic 及 Surge 无隶属、背书或赞助关系。
 
 ---
 
@@ -121,4 +121,6 @@ open "dist/guard/fuck-anthropic guard Preview.app"
 
 ## 许可证
 
-基于 [MIT License](./LICENSE) 开源发布。参与贡献请参阅 [贡献指南](./CONTRIBUTING.zh-CN.md)。
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](./LICENSE)
+
+基于 [MIT + No Capture License（`MITNC-1.1`）](./LICENSE) 以**源码可用（Source-Available，非 OSI 开源）**方式发布：对非排除主体保持 MIT 级自由，对符合第 2 条排除条件的主体保留全部权利。此前已发布的 `v0.6.0` 及更早版本仍沿用原 MIT 协议。参与贡献请参阅 [贡献指南](./CONTRIBUTING.zh-CN.md)。

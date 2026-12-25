@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Relicensed repository from MIT to the community [MIT + No Capture License (`MITNC-1.1`)](./LICENSE) (source-available; prior tagged releases `v0.6.0` and earlier remain under their original MIT terms) and updated bilingual README and website notices accordingly.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
